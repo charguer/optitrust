@@ -10,7 +10,7 @@ TODO :
 
 // Padding by 1, on second coordinate
 int main1() {
-  /* Make sure this is well matched */
+  // __pure();
   int* const a = (int*) malloc(MSIZE2(32, 32) * sizeof(int));
   int* const b = (int*) malloc(MSIZE3(32, 32, 32) * sizeof(int));
 
@@ -29,6 +29,7 @@ int main1() {
   }
 
   free(a);
+  free(b);
 
   return 0;
 }
