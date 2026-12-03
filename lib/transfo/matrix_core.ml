@@ -310,6 +310,19 @@ let local_name_aux (mark : mark)
 let var_ghost_ro_matrix2_focus = toplevel_var_with_dim "ro_matrix%d_focus"
 *)
 
+(** [pad_aux var padded_dim offset t]: adds an offset to the selected dimension in calls to MINDEX and MSIZE.
+      [t] - ast of the call to let_alloc or MINDEX.*)
+let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
+  match mindex_inv t with
+  | Some (dims, indices) ->
+    let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+    mindex dims' indices
+  | None -> match let_alloc_inv t with
+      | Some (var, typ, dims, init) ->
+        let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+        let_alloc var typ dims' ~zero_init:init
+      | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
+
 (* NOTE: these are the names used by convention in the optitrust header definition.
    a simpler number-based convention could be used instead. *)
 let index_names = ["i"; "j"]

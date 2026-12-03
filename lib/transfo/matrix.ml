@@ -289,15 +289,18 @@ let%transfo tile ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int
 
 (** [pad ~var tdim pdim offset tg]: expects the target to point to the scope that will be padded. the padded dimension [pdim] is supposed to be smaller than the total dimension [tdim], and [offset] is supposed to be positive.
 The padded dimension index starts at 1. So, padding the second dimension requires [pdim = 2] *)
-let%transfo pad
-  ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int)
-  (tg : target) : unit =
-
-  if (padded_dimension > total_dimension) || (offset < 0) then
-    failwith "Error message : wrong arguments for transformation"
-  else
-
-  Matrix_basic.pad ~var total_dimension padded_dimension offset tg
+let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
+  Trace.justif_always_correct ();
+  Target.iter (fun p ->
+    let path_to_seq,_ = Internal.isolate_last_dir_in_seq p in
+    let tg_trm = Target.resolve_path p in
+    let error = "Matrix.pad: expected a target to a variable declaration." in
+    let (x, _typ_array, typ_alloc, dims, init) = trm_inv ~error Matrix_trm.let_alloc_inv tg_trm in
+    Trace.without_resource_computation_between_steps (fun _ -> Nobrace_transfo.remove_after (fun _ -> Matrix_basic.pad ~padded_dim ~offset ((target_of_path path_to_seq) @ [cOr
+    [[cVarDef x.name];
+     [cCellAccess ~base:[cVarId x] (); cCall ~regexp:true "MINDEX."];
+    ]])))
+  ) tg
 
 
   (* Marks.with_fresh_mark_on p (fun m ->

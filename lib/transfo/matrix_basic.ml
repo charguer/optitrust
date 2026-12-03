@@ -1166,10 +1166,10 @@ match trm_apps_inv t with
       end
     else None
   | _ -> None *)
-
+(*
 let var_array = toplevel_var "array"
 
-let rec change_dim_matrix_on ?(correct_position = false) ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (t : trm) : trm =
+let rec change_dim_matrix_on ?(correct_position = false) (padded_dimension : int) (offset : int) (t : trm) : trm =
   (* Printf.printf "in change_dim_matrix_on: \n calling with term :\n %s\n" (Ast_to_text.ast_to_string t); *)
   match t.desc with
   | Trm_let ((v, ty), body) when (var = v.name) -> (* Case of allocation *)
@@ -1206,7 +1206,7 @@ let rec change_dim_matrix_on ?(correct_position = false) ~(var : string) (total_
       trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) t
     end
   else
-    trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) t
+    trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) t *)
   (* Pattern.pattern_match t [
     (* Pattern.(trm_let !__ !__ !__) (fun v ty rest () ->
       Printf.printf "The pattern matching case of 'let' worked succesfully";
@@ -1232,23 +1232,19 @@ let rec change_dim_matrix_on ?(correct_position = false) ~(var : string) (total_
     Printf.printf "With the argument : %s\n" (Ast_to_text.ast_to_string t);
     t)
     ] *)
-
+(*
 let change_dim_matrix ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (t : trm) : trm =
-  trm_map (change_dim_matrix_on ~correct_position:false ~var total_dimension padded_dimension offset) t
+  trm_map (change_dim_matrix_on ~correct_position:false ~var total_dimension padded_dimension offset) t *)
 
-let pad_on ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (span : Dir.span) (t : trm) : trm =
+(* let pad_on ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (span : Dir.span) (t : trm) : trm =
   update_span_helper span t (fun span_instrs ->
     let subst_span_instrs = Mlist.map (change_dim_matrix ~var total_dimension padded_dimension offset) span_instrs
   (* Supposed to modify the call to msize by changing the dimension we want. *)
-  in [TrmMlist subst_span_instrs])
+  in [TrmMlist subst_span_instrs]) *)
 
 (** [pad] adds an offset to the selected dimension for allocation and access of the array [var] *)
-let%transfo pad ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int)
-  (tg : target) : unit =
-    Target.iter (fun p ->
-      let (p_seq, span) = Path.extract_last_dir_span p in
-      Target.apply_at_path (pad_on ~var total_dimension padded_dimension offset span) p_seq
-    ) tg
+let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
+  Target.apply_at_target_paths (Matrix_core.pad_aux ~padded_dim ~offset) tg
 
     (* TODO:
   -> select the allocation
