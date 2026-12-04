@@ -744,32 +744,32 @@ __GHOST(nested1_group_split) {
 }
 
 __GHOST(nested2_group_split) {
-  __requires("r1 : Range");
-  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("dim1 : int");
+  __requires("start: int, stop: int, step: int, split: int, items: (int * int) -> HProp");
   __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
-  __consumes("for i1 in r1 -> for j in range(start, stop, step) -> items(j)");
-  __produces("for i1 in r1 -> for j in range(start, split, step) -> items(j)");
-  __produces("for i1 in r1 -> for j in range(split, stop, step) -> items(j)");
+  __consumes("for i1 in 0..dim1 -> for j in range(start, stop, step) -> items(i1, j)");
+  __produces("for i1 in 0..dim1 -> for j in range(start, split, step) -> items(i1, j)");
+  __produces("for i1 in 0..dim1 -> for j in range(split, stop, step) -> items(i1, j)");
   __admitted();
 }
 
 __GHOST(nested3_group_split) {
-  __requires("r1 : Range, r2 : Range");
-  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("dim1 : int, dim2 : int");
+  __requires("start: int, stop: int, step: int, split: int, items: (int * int * int) -> HProp");
   __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
-  __consumes("for i1 in r1 -> for i2 in r2 -> for j in range(start, stop, step) -> items(j)");
-  __produces("for i1 in r1 -> for i2 in r2 -> for j in range(start, split, step) -> items(j)");
-  __produces("for i1 in r1 -> for i2 in r2 -> for j in range(split, stop, step) -> items(j)");
+  __consumes("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for j in range(start, stop, step) -> items(i1, i2, j)");
+  __produces("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for j in range(start, split, step) -> items(i1, i2, j)");
+  __produces("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for j in range(split, stop, step) -> items(i1, i2, j)");
   __admitted();
 }
 
 __GHOST(nested4_group_split) {
-  __requires("r1 : Range, r2 : Range, r3 : Range");
-  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("dim1 : int, dim2 : int, dim3 : int");
+  __requires("start: int, stop: int, step: int, split: int, items:  (int * int * int * int) -> HProp");
   __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
-  __consumes("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(start, stop, step) -> items(j)");
-  __produces("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(start, split, step) -> items(j)");
-  __produces("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(split, stop, step) -> items(j)");
+  __consumes("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for i3 in 0..dim3 -> for j in range(start, stop, step) -> items(i1, i2, i3, j)");
+  __produces("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for i3 in 0..dim3 -> for j in range(start, split, step) -> items(i1, i2, i3, j)");
+  __produces("for i1 in 0..dim1 -> for i2 in 0..dim2 -> for i3 in 0..dim3 -> for j in range(split, stop, step) -> items(i1, i2, i3, j)");
   __admitted();
 }
 

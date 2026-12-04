@@ -306,9 +306,13 @@ let local_name_aux (mark : mark)
       trm_add_mark mark final_trm
     end
 
-(* TODO:
-let var_ghost_ro_matrix2_focus = toplevel_var_with_dim "ro_matrix%d_focus"
-*)
+(** returns the sublist made with the n first elements of l. Expects n to be smaller than the size of the list *)
+let rec take n l =
+  if n <= 0 then [] else
+  match l with
+  | hd :: l' -> hd :: (take (n-1) l')
+  | [] -> failwith "expects to take more arguements from an empty list"
+
 let ghost_nested_group_split i = toplevel_var (Printf.sprintf "nested%d_group_split" i)
 
 (** [pad_aux var padded_dim offset t]: adds an offset to the selected dimension in calls to MINDEX and MSIZE.
@@ -320,11 +324,14 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
     mindex dims' indices
   | None -> match let_alloc_inv t with
       | Some (var, typ, dims, init) ->
+        let n_firsts = take (padded_dim - 1) dims in
+        let n_firsts_args = List.mapi (fun i dim -> (Printf.sprintf "dim%d" (i+1), dim)) n_firsts in
         let modified_dim = List.nth dims (padded_dim - 1) in
         let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+
         Nobrace.trm_seq_nomarks
         [let_alloc var typ dims' ~zero_init:init;
-        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim])]
+        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]))]
       | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
 
 (* (** [loop_range]: a type for representing for loops range *)
