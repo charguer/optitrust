@@ -902,7 +902,15 @@ let rec gather_one (e : expr) : expr =
                 b2)
     when same_expr b1 b2 && is_positive b2 ->
     expr_int ?loc ~typ:(Option.unsome e.expr_typ) 0
-  (* simplify  [(a / b) / c] into [a / (b * c)] *)
+  (* (k*x + y) % n = y % n, when n | k *)
+  | Expr_binop (Binop_trunc_mod,
+                { expr_desc = Expr_sum [(1, { expr_desc = Expr_prod [(1, { expr_desc = Expr_int k; _}); (1, _x)]; _ }); (1, _y)]; _ },
+                { expr_desc = Expr_int n; _ })
+    when n > 0 && k mod n = 0 ->
+    expr_binop ?loc ~typ:(expr_typ e) Binop_trunc_mod
+      (mk (Expr_sum [(1, _y)]))
+      (mk (Expr_int n))
+    (* simplify  [(a / b) / c] into [a / (b * c)] *)
   | Expr_binop (Binop_trunc_div, { expr_desc = Expr_binop (Binop_trunc_div, e1, e2); _ }, e3)
     when (match e2.expr_desc with Expr_prod wes -> List.for_all (fun (w,_) -> w > 0) wes | _ -> true)
     && (match e3.expr_desc with Expr_prod wes -> List.for_all (fun (w,_) -> w > 0) wes | _ -> true) ->

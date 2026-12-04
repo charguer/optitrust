@@ -32,17 +32,19 @@ let var__tid () = new_var "__tid"
 
 let index_simpl : (trm -> trm) ref = ref (fun t -> t)
 
+let blockIdx_x () = trm_struct_get ~struct_typ:typ_auto ~field_typ:typ_int (trm__blockIdx ()) "x"
+let threadIdx_x () = trm_struct_get ~struct_typ:typ_auto ~field_typ:typ_int (trm__threadIdx ()) "x"
+
 let make_kernel_ctx_sz_tid (bpg: trm) (tpb: trm): (trm * trm) =
-  let access_x v = trm_struct_get ~struct_typ:typ_auto ~field_typ:typ_int v "x" in
   let ctx_sz = (!index_simpl) (trm_mul_int bpg tpb) in
-  let tid = (!index_simpl) (trm_add_int (trm_mul_int (access_x (trm__blockIdx ())) tpb) (access_x (trm__threadIdx ()))) in
+  let tid = (!index_simpl) (trm_add_int (trm_mul_int (blockIdx_x ()) tpb) (threadIdx_x ())) in
   (ctx_sz, tid)
 
-let flatten_thread_loops (ctx_size: trm) (tid: trm) (t: trm): trm =
+let flatten_thread_loops (ctx_size: trm) (tpb: trm option) (tid: trm) (t: trm): trm =
   let ind_vars = ref Var_map.empty in
   let decls = ref [] in
 
-  let rec aux (ctx_size_last: trm) (t: trm) =
+  let rec aux (ctx_size_last: trm) (tid_last: trm) (t: trm) =
     match (trm_for_inv_instrs t) with
     | Some (range, GpuThread, instrs, _) ->
       let num_vars = List.length (!decls) / 2 in
@@ -52,19 +54,76 @@ let flatten_thread_loops (ctx_size: trm) (tid: trm) (t: trm): trm =
 
       let index' = { range.index with name = "__" ^ range.index.name ^ (string_of_int num_vars)} in
       ind_vars := Var_map.add range.index index' !ind_vars;
-      let ind_decl = trm_let (range.index, typ_int) ((!index_simpl) (trm_trunc_div_int (trm_trunc_mod_int tid ctx_size_last) ctx_size_new)) in
+
+      (* Key simplification: if ctx_size_new is a constant that divides tpb,
+         then tid % ctx_size_last / ctx_size_new can use threadIdx.x directly.
+         More generally: if ctx_size_new | tpb, then
+           (tpb * blockIdx.x + threadIdx.x) % ctx_size_last / ctx_size_new
+         simplifies using threadIdx.x. *)
+      (* let ind = (!index_simpl) (trm_trunc_div_int (trm_trunc_mod_int tid ctx_size_last) ctx_size_new) in *)
+      let tid_next = tid_last in
+      let ind =
+        match (Trm.trm_int_inv ctx_size_new), (Option.bind tpb Trm.trm_int_inv) with
+        | Some n, Some tpb_val when n mod tpb_val = 0 ->
+          (* ctx_size_new = tpb * k: use blockIdx.x *)
+          let k = n / tpb_val in
+          if ctx_size_last == ctx_size then
+            (* Outermost: tid / (tpb*k) = blockIdx.x / k *)
+            (!index_simpl) (trm_trunc_div_int (blockIdx_x ()) (trm_int k))
+          else begin
+            (* Inner: (tid % ctx_size_last) / (tpb*k)
+              = blockIdx.x % (k * range.stop) / k *)
+            let m = (!index_simpl) (trm_mul_int (trm_int k) range.stop) in
+            (!index_simpl) (trm_trunc_div_int (trm_trunc_mod_int (blockIdx_x ()) m) (trm_int k))
+          end
+        | Some n, Some tpb_val when tpb_val mod n = 0 ->
+          (* ctx_size_new is a constant dividing tpb:
+             use threadIdx.x % ctx_size_last / ctx_size_new *)
+          (* But we need ctx_size_last too. If ctx_size_last is also a constant
+             dividing tpb, then tid % ctx_size_last = threadIdx.x % ctx_size_last.
+             If ctx_size_last = tpb, then tid % tpb = threadIdx.x. *)
+          begin match (Trm.trm_int_inv ctx_size_last) with
+          | Some cl when cl = tpb_val ->
+            (* tid % tpb = threadIdx.x *)
+            (!index_simpl) (trm_trunc_div_int (threadIdx_x ()) (trm_int n))
+          | Some cl when cl mod n = 0 ->
+            (* tid % cl = threadIdx.x % cl, then / n *)
+            (!index_simpl) (trm_trunc_div_int
+              (trm_trunc_mod_int (threadIdx_x ()) (trm_int cl))
+              (trm_int n))
+          | _ ->
+            (* Can't simplify; fall through to general case *)
+            let tid_part =
+              if ctx_size_last == ctx_size then tid
+              else trm_trunc_mod_int tid ctx_size_last
+            in
+            (!index_simpl) (trm_trunc_div_int tid_part ctx_size_new)
+          end
+        | _ ->
+          (* General case: use tid *)
+          let tid_part =
+            if ctx_size_last == ctx_size then tid
+            else trm_trunc_mod_int tid ctx_size_last
+          in
+          (!index_simpl) (trm_trunc_div_int tid_part ctx_size_new)
+      in
+      (* indirect style
+      let ind = (!index_simpl) (trm_trunc_mod_int tid_last range.stop) in
+      let tid_next = (!index_simpl) (trm_trunc_div_int tid_last range.stop) in
+      *)
+      let ind_decl = trm_let (range.index, typ_int) ind in
       decls := ind_decl :: !decls;
 
-      Nobrace.trm_seq (Mlist.map (aux ctx_size_new) instrs)
+      Nobrace.trm_seq (Mlist.map (aux ctx_size_new tid_next) instrs)
     | _ ->
-      let t = trm_map (aux ctx_size_last) t in
+      let t = trm_map (aux ctx_size_last tid_last) t in
       match (trm_apps_inv t) with
       | Some (f, args) when (trm_has_cstyle CudaDevice t) ->
           let args = ctx_size_last :: tid :: args in
           trm_like ~old:t (trm_apps f args)
       | _ -> t
   in Nobrace.remove_after_trm_op (fun t -> t
-    |> (aux ctx_size)
+    |> (aux ctx_size tid)
     |> (fun t ->
         let decls = (Mlist.of_list (List.rev !decls)) in
         match (trm_seq_inv t) with
@@ -128,8 +187,8 @@ let rec remove_dmindexs (t: trm): trm = match (Matrix_trm.dmindex_inv t) with
 Currently, this should not generate anything unsound, but a malformed AST may produce
 CUDA code that references undefined OptiGPU constructs that were not lowered in this step. *)
 (* LATER: Better optimization (CSE, constant folding, etc.). See issue #40 *)
-let lower_device_code (grid_size: trm) (tid: trm) (t: trm): trm =
-  t |> (flatten_thread_loops grid_size tid)
+let lower_device_code (grid_size: trm) (tbp: trm option) (tid: trm) (t: trm): trm =
+  t |> (flatten_thread_loops grid_size tbp tid)
     |> generalize_mem_ops
     |> lower_syncs
     |> remove_dmindexs
@@ -201,9 +260,10 @@ let lower_host_fn (bound_vars_typs: typ varmap ref) (k_id: int ref) (t: trm): tr
         ) in
       let _, body = Mlist.extract kernel_body_start kernel_body_len instrs in
 
+      let launch_args = List.map (!index_simpl) launch_args in
       let ctx_size, tid = make_kernel_ctx_sz_tid (List.nth launch_args 0) (List.nth launch_args 1) in
       let body = trm_seq ~typ:(typ_unit) body in
-      let body = lower_device_code ctx_size tid body in
+      let body = lower_device_code ctx_size (Some (List.nth launch_args 1)) tid body in
       let body =
         match (trm_seq_inv body) with
         | Some (tl, result) ->
@@ -243,7 +303,7 @@ let lower_to_cuda (t: trm): trm =
       if (trm_has_cstyle CudaDevice tf) then (
         let ctx_size,tid = var__ctx_size (), var__tid () in
         let args = (ctx_size,typ_int)::(tid,typ_int)::args in
-        let body = lower_device_code (trm_var ctx_size) (trm_var tid) body in
+        let body = lower_device_code (trm_var ctx_size) None (trm_var tid) body in
         let tf = trm_alter ~desc:(Trm_fun (args,ret_ty,body,fun_spec)) tf in
         device_fns := Var_set.add xf !device_fns;
         Some (trm_alter ~desc:(Trm_let ((xf,tf), tf)) t)

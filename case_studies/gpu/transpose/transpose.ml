@@ -109,12 +109,5 @@ let _ = Run.script_cpp_stage (stage_ok) (fun () ->
   (* !! Trace.wrap_proof_repairing (fun () ->
     Trace.without_resource_computation_between_steps (fun () -> *)
   !! Instr.move ~dest:[tFirst; cMark "kernel_sequence"] [cCall "kernel_launch"];
-  !! Resources.ensure_computed ();
-  let fully_typed = Trace.ast () in
-  Flags.typechecking_mode := Flags.SemanticsPreserving;
-  !! Resources.delete_annots [cFunBody "transpose"];
-  !! Loop.delete_all_void [cFunBody "transpose"];
-  !! Matrix.elim_mops ~simpl:(fun t -> t) [];
-  !! Trace.generate_cuda ~check_expected:true ();
-  !! Trace.set_ast fully_typed;
+  !! Gpu.generate_cuda ~check_expected:true ();
 )
