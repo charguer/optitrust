@@ -309,6 +309,7 @@ let local_name_aux (mark : mark)
 (* TODO:
 let var_ghost_ro_matrix2_focus = toplevel_var_with_dim "ro_matrix%d_focus"
 *)
+let ghost_nested_group_split i = toplevel_var (Printf.sprintf "nested%d_group_split" i)
 
 (** [pad_aux var padded_dim offset t]: adds an offset to the selected dimension in calls to MINDEX and MSIZE.
       [t] - ast of the call to let_alloc or MINDEX.*)
@@ -319,10 +320,27 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
     mindex dims' indices
   | None -> match let_alloc_inv t with
       | Some (var, typ, dims, init) ->
+        let modified_dim = List.nth dims (padded_dim - 1) in
         let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
-        let_alloc var typ dims' ~zero_init:init
+        Nobrace.trm_seq_nomarks
+        [let_alloc var typ dims' ~zero_init:init;
+        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim])]
       | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
 
+(* (** [loop_range]: a type for representing for loops range *)
+and loop_range = {
+  index: var;
+  start: trm;
+  direction: loop_dir;
+  stop: trm;
+  step: trm;
+}
+ *)
+(* Matrix / variable local name? *)
+(* by hand *)
+(* { index; start = a; direction = DirUp; stop = b; step = trm_step_one () } *)
+(* where index is a var *)
+(* Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]) *)
 (* NOTE: these are the names used by convention in the optitrust header definition.
    a simpler number-based convention could be used instead. *)
 let index_names = ["i"; "j"]

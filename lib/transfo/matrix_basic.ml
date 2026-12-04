@@ -1245,18 +1245,3 @@ let change_dim_matrix ~(var : string) (total_dimension : int) (padded_dimension 
 (** [pad] adds an offset to the selected dimension for allocation and access of the array [var] *)
 let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
   Target.apply_at_target_paths (Matrix_core.pad_aux ~padded_dim ~offset) tg
-
-    (* TODO:
-  -> select the allocation
-  -> add the ghost loops, with the expected operations. --- Question: I would want to use transformations for that. How do I do it? Do I write a loop by myself, and then apply transformations on it? Then it might change the context.
-  -> modify the specific dimension inside the MSIZE
-  -> modify all of the dimension parts inside the MINDEXs
-      -> How does the framework does to select all of the MINDEXs, and change their contents?
-  -> Where do I stop replacing? I need to stop in the span of the malloc. Is there a way to get the scope of an instruction ?
-  *)
-
-    (* v <- allocated variable
-    ty <- should be a pointer
-    t' <- should be the malloc call.
-    *)
-

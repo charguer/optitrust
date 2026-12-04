@@ -733,6 +733,47 @@ __GHOST(group_split) {
   __admitted();
 }
 
+__GHOST(nested1_group_split) {
+  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  // __requires("bound_check: in_range(split, range(start, stop, step))");
+  __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
+  __consumes("for i in range(start, stop, step) -> items(i)");
+  __produces("for i in range(start, split, step) -> items(i)");
+  __produces("for i in range(split, stop, step) -> items(i)");
+  __admitted();
+}
+
+__GHOST(nested2_group_split) {
+  __requires("r1 : Range");
+  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
+  __consumes("for i1 in r1 -> for j in range(start, stop, step) -> items(j)");
+  __produces("for i1 in r1 -> for j in range(start, split, step) -> items(j)");
+  __produces("for i1 in r1 -> for j in range(split, stop, step) -> items(j)");
+  __admitted();
+}
+
+__GHOST(nested3_group_split) {
+  __requires("r1 : Range, r2 : Range");
+  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
+  __consumes("for i1 in r1 -> for i2 in r2 -> for j in range(start, stop, step) -> items(j)");
+  __produces("for i1 in r1 -> for i2 in r2 -> for j in range(start, split, step) -> items(j)");
+  __produces("for i1 in r1 -> for i2 in r2 -> for j in range(split, stop, step) -> items(j)");
+  __admitted();
+}
+
+__GHOST(nested4_group_split) {
+  __requires("r1 : Range, r2 : Range, r3 : Range");
+  __requires("start: int, stop: int, step: int, split: int, items: int -> HProp");
+  __requires("range_check: is_subrange(range(start, split, step), range(start, stop, step))");
+  __consumes("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(start, stop, step) -> items(j)");
+  __produces("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(start, split, step) -> items(j)");
+  __produces("for i1 in r1 -> for i2 in r2 -> for i3 in r3 -> for j in range(split, stop, step) -> items(j)");
+  __admitted();
+}
+
+
 __GHOST(group_join) {
   __reverts(group_split);
   __admitted();

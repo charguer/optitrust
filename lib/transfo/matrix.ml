@@ -287,8 +287,8 @@ let%transfo tile ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int
 
 
 
-(** [pad ~var tdim pdim offset tg]: expects the target to point to the scope that will be padded. the padded dimension [pdim] is supposed to be smaller than the total dimension [tdim], and [offset] is supposed to be positive.
-The padded dimension index starts at 1. So, padding the second dimension requires [pdim = 2] *)
+(** [pad ~padded_dim ~offset tg]: expects the target to point to the variable initialization malloc, and [offset] is supposed to be positive.
+The padded dimension index starts at 1. So, padding the second dimension requires [padded_dim = 2] *)
 let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
   Trace.justif_always_correct ();
   Target.iter (fun p ->
