@@ -307,11 +307,16 @@ let local_name_aux (mark : mark)
     end
 
 (** returns the sublist made with the n first elements of l. Expects n to be smaller than the size of the list *)
-let rec take n l =
-  if n <= 0 then [] else
-  match l with
-  | hd :: l' -> hd :: (take (n-1) l')
-  | [] -> failwith "expects to take more arguements from an empty list"
+let rec split_at n l =
+  match n, l with
+  | 0, _ | _, [] -> [], l
+  | n, x :: xs ->
+      let left, right = split_at (n - 1) xs in
+      x :: left, right
+
+(* let make_formula_group (index : var) (dim : trm) : formula =
+  let range = { index; start = trm_int 0; direction = DirUp; stop = dim; step = trm_step_one () } in
+  formula_group index range *)
 
 let ghost_nested_group_split i = toplevel_var (Printf.sprintf "nested%d_group_split" i)
 
@@ -324,29 +329,35 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
     mindex dims' indices
   | None -> match let_alloc_inv t with
       | Some (var, typ, dims, init) ->
-        let n_firsts = take (padded_dim - 1) dims in
-        let n_firsts_args = List.mapi (fun i dim -> (Printf.sprintf "dim%d" (i+1), dim)) n_firsts in
-        let modified_dim = List.nth dims (padded_dim - 1) in
+        (* let (n_firsts_dims, rest_dims) = split_at (padded_dim - 1) dims in
+        let n_firsts_args = List.mapi (fun i dim -> (Printf.sprintf "dim%d" (i+1), dim)) n_firsts_dims in
+        let modified_dim = List.hd rest_dims in
+        let rest_dims = List.tl rest_dims in
+        let items_args = List.mapi (fun i dim -> new_var (Printf.sprintf "i%d" (i+1))) (n_firsts_dims @ [modified_dim]) in
+
+        let group_args = List.mapi (fun i _ -> new_var (Printf.sprintf "i%d" (i+1))) rest_dims in *)
+
         let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+(*
+        let open Resource_formula in
+        let inner_body = formula_uninit_cell (trm_address_of (trm_get_array_access (trm_var var) (mindex dims' (List.map trm_var (items_args @ group_args))))) in
+
+        let items_body = List.fold_left2
+          (fun formula var dim -> formula_group var (formula_range (trm_int 0) dim (trm_step_one ())) formula)
+          inner_body
+          group_args
+          rest_dims
+        in
+        let items = formula_fun (List.map (fun var -> (var, typ_int)) items_args) items_body in *)
 
         Nobrace.trm_seq_nomarks
-        [let_alloc var typ dims' ~zero_init:init;
-        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]))]
+        [let_alloc var typ dims' ~zero_init:init(* ;
+        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items])) *)]
       | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
 
-(* (** [loop_range]: a type for representing for loops range *)
-and loop_range = {
-  index: var;
-  start: trm;
-  direction: loop_dir;
-  stop: trm;
-  step: trm;
-}
- *)
-(* Matrix / variable local name? *)
-(* by hand *)
-(* { index; start = a; direction = DirUp; stop = b; step = trm_step_one () } *)
-(* where index is a var *)
+(* formula_fun args (: (var * typ) list) body (: trm) *)
+(* { index; start = trm_int 0; direction = DirUp; stop = size; step = trm_step_one () } *)
+(* items := fun i1 i2 -> &a[MINDEX2(32, 32 + 1, i1, i2)] ~> UninitCell *)
 (* Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]) *)
 (* NOTE: these are the names used by convention in the optitrust header definition.
    a simpler number-based convention could be used instead. *)
