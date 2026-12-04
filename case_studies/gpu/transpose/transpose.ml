@@ -6,7 +6,7 @@ let _ = Flags.recompute_resources_between_steps := false
 let _ = Flags.disable_stringreprs := true
 let _ = Flags.save_ast_for_steps := Some Flags.Steps_important
 
-let stage_ok = fun i -> true
+let stage_ok = fun i -> i = 7
 
 let _ = Run.script_cpp_stage (stage_ok) (fun () ->
   (* Hoist global memories *)
@@ -114,6 +114,7 @@ let _ = Run.script_cpp_stage (stage_ok) (fun () ->
   Flags.typechecking_mode := Flags.SemanticsPreserving;
   !! Resources.delete_annots [cFunBody "transpose"];
   !! Loop.delete_all_void [cFunBody "transpose"];
+  !! Matrix.elim_mops ~simpl:(fun t -> t) [];
   !! Trace.generate_cuda ~check_expected:true ();
   !! Trace.set_ast fully_typed;
 )

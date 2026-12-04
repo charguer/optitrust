@@ -120,6 +120,22 @@ let compose (fs : (expr -> expr) list) : (expr -> expr) =
       in
     aux fs e
 
+let _ = (Cuda_lowering.index_simpl := Arith_core.(fun t ->
+  let n = ref 0 in
+  let dbg t =
+    let (e, a) = trm_to_expr t in
+    Printf.printf "simpl%i: %s\n" !n (expr_to_string a e);
+    n := !n + 1;
+    t
+  in
+  dbg t |>
+  simplify true expand_rec |> dbg |>
+  simplify true (compose [euclidian; compute]) |> dbg |>
+  simplify true gather_rec |> dbg |>
+  simplify true compute |> dbg |>
+  simplify2 true sort |> dbg
+))
+
 (** [simpls fs tg] is like simpl with the composition of the functions fs *)
 let%transfo simpls ?(indepth : bool = false) (fs : (expr -> expr) list) (tg : target) : unit =
   simpl ~indepth (compose fs) tg

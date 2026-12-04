@@ -8,7 +8,7 @@ let _ = Flags.disable_stringreprs := true
 let _ = Flags.save_ast_for_steps := Some Flags.Steps_effectful
 
 (* let _ = Flags.report_exectime := true *)
-let stage_ok = fun i -> i = 12
+let stage_ok = fun i -> i = 3
 
 let bm = 32
 let bn  = 32
@@ -32,34 +32,35 @@ let _ = Run.script_cpp_stage stage_ok (fun () ->
   !! Matrix.local_name_tile ~uninit_post:true ~var:"a" ~local_var:"a_gmem" [cFor "i"];
 )
 
+let rec tiles (loop_id, tile_name_sizes) =
+  match tile_name_sizes with
+  | (tile_name, tile_size) :: rest ->
+    Loop.tile (trm_int tile_size) ~index:tile_name ~bound:TileDivides [cFor loop_id];
+    tiles (loop_id, rest)
+  | [] -> ()
+
 let _ = Run.script_cpp_stage stage_ok (fun () ->
   !! Matrix.local_name_tile ~uninit_post:true ~var:"b" ~local_var:"b_gmem" [cFor "i"];
   !! Matrix.memcpy [nbMulti; cFor "i1"];
 
-  let rec tiles (loop_id, tile_name_sizes) =
-    match tile_name_sizes with
-    | (tile_name, tile_size) :: rest ->
-      Loop.tile (trm_int tile_size) ~index:tile_name ~bound:TileDivides [cFor loop_id];
-      tiles (loop_id, rest)
-    | [] -> ()
-    in
   !! List.iter tiles [
-    "i", ["bi", bm; "ti", tm];
-    "j", ["bj", bn; "tj", tn];
+    "i", ["bi", bm(*; "ti", tm *)];
+    "j", ["bj", bn(*; "tj", tn *)];
     "k", ["bkIdx", bk]
   ];
   (* FIXME using vars for tm and tn breaks reordering. *)
-  !! Loop.reorder_at ~order:["bi"; "bj"; "bkIdx"; "ti"; "tj"; "k"; "i"; "j"] [cPlusEq ~lhs:[cVar "sum"] ()];
+  (* k ... "ti"; "tj"; ... *)
+  !! Loop.reorder_at ~order:["bi"; "bj"; "bkIdx"; "k"; "i"; "j"] [cPlusEq ~lhs:[cVar "sum"] ()];
 )
 
 (* FIXME: seems like Flags.recompute_resources_between_steps := false broke someting,
    breaking down in stages works, probably since it triggers typechecking. *)
 let _ = Run.script_cpp_stage stage_ok (fun () ->
-  !! Loop.hoist_expr ~dest:[tBefore; cFor "bkIdx"; cFor ~body:[cPlusEq ()] "ti"] "a_smem" ~indep:["j"; "tj"] [cArrayRead "a_gmem"];
+  !! Loop.hoist_expr "a_smem" ~dest:[tBefore; cFor "bkIdx"; cFor ~body:[cPlusEq ()] "k"] ~indep:["j"] [cArrayRead "a_gmem"];
 )
 
 let _ = Run.script_cpp_stage stage_ok (fun () ->
-  !! Loop.hoist_expr ~dest:[tBefore; cFor "bkIdx"; cFor ~body:[cPlusEq ()] "ti"] "b_smem" ~indep:["i"; "ti"] [cArrayRead "b_gmem"];
+  !! Loop.hoist_expr "b_smem" ~dest:[tBefore; cFor "bkIdx"; cFor ~body:[cPlusEq ()] "k"] ~indep:["i"] [cArrayRead "b_gmem"];
 )
 
 let _ = Run.script_cpp_stage stage_ok (fun () ->
