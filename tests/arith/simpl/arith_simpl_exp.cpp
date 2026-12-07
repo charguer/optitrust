@@ -249,6 +249,7 @@ void alloc() {
   __pure();
   int* const arr = (int*)malloc(MSIZE1(exact_div(1024, 32)) * sizeof(int));
   for (int q = 0; q < exact_div(1024, 32); q++) {
+    __strict();
     __xpreserves("&arr[MINDEX1(exact_div(1024, 32), q)] ~> UninitCell");
     arr[MINDEX1(exact_div(1024, 32), q)] = 0;
   }
