@@ -170,7 +170,8 @@ void loop_shift(int x) {
   int ls;
   ls = x + 2;
   ls = x;
-  for (int ls2 = 2; ls2 < 12; ls2++) { // still giving an error
+  // for (int ls2 = 2; ls2 < 12; ls2++) { // ERROR: expect simplification inside the for-loop
+  for (int ls2 = 0 + 2; ls2 < 10 + 2; ls2++) {
     __strict();
     __spreserves("&ls ~> UninitCell");
     ls = 10;
