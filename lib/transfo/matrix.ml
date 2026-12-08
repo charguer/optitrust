@@ -298,8 +298,8 @@ let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
     let (x, _typ_array, typ_alloc, dims, init) = trm_inv ~error Matrix_trm.let_alloc_inv tg_trm in
     Trace.without_resource_computation_between_steps (fun _ -> Nobrace_transfo.remove_after (fun _ -> Matrix_basic.pad ~padded_dim ~offset ((target_of_path path_to_seq) @ [cOr
     [[cVarDef x.name];
-     [cCellAccess ~base:[cVarId x] (); cCall ~regexp:true "MINDEX."]
-     (* Target the free, to add a ghost before to put back the resources. *)
+     [cCellAccess ~base:[cVarId x] (); cCall ~regexp:true "MINDEX."];
+     [cDelete ~arg:[cVar x.name] ()]
     ]])))
   ) tg
 
