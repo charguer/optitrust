@@ -358,19 +358,22 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
 
         let items = formula_fun (List.map (fun var -> (var, typ_int)) items_args) items_body in
 
+        let (_, ghost_begin, ghost_end) = Resource_trm.ghost_pair (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items])) in
+
         begin
           match !inverse_ghost with
           | Some _ -> failwith "Matrix_core.pad_aux: expected !inverse_ghost to be empty"
-          | None -> inverse_ghost := Some (Resource_trm.ghost (ghost_call (ghost_nested_group_join padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items])))
+          | None -> inverse_ghost := Some ghost_end
         end;
 
         Nobrace.trm_seq_nomarks
         [let_alloc var typ dims' ~zero_init:init;
-        Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items]))]
+        ghost_begin]
       | None -> match free_inv t with
         | Some var ->
-          let inverse_ghost = Option.unsome_or_else !inverse_ghost (fun _ -> failwith "Matrix_core.pad_aux: expected !inverse_ghost to be empty") in
-          Nobrace.trm_seq_nomarks [inverse_ghost; free var]
+          let ghost_end = Option.unsome_or_else !inverse_ghost (fun _ -> failwith "Matrix_core.pad_aux: expected !inverse_ghost to be empty") in
+          inverse_ghost := None;
+          Nobrace.trm_seq_nomarks [ghost_end; free var]
 
         | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
 
