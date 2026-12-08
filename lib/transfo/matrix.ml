@@ -299,6 +299,7 @@ let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
     Trace.without_resource_computation_between_steps (fun _ -> Nobrace_transfo.remove_after (fun _ -> Matrix_basic.pad ~padded_dim ~offset ((target_of_path path_to_seq) @ [cOr
     [[cVarDef x.name];
      [cCellAccess ~base:[cVarId x] (); cCall ~regexp:true "MINDEX."];
+     [cDelete ~arg:[cVar x.name] ()]
     ]])))
   ) tg
 

@@ -743,6 +743,12 @@ __GHOST(nested1_group_split) {
   __admitted();
 }
 
+__GHOST(nested1_group_join) {
+  __reverts(nested1_group_split);
+  __admitted();
+}
+
+
 __GHOST(nested2_group_split) {
   __requires("dim1 : int");
   __requires("start: int, stop: int, step: int, split: int, items: (int * int) -> HProp");
@@ -750,6 +756,11 @@ __GHOST(nested2_group_split) {
   __consumes("for i1 in 0..dim1 -> for j in range(start, stop, step) -> items(i1, j)");
   __produces("for i1 in 0..dim1 -> for j in range(start, split, step) -> items(i1, j)");
   __produces("for i1 in 0..dim1 -> for j in range(split, stop, step) -> items(i1, j)");
+  __admitted();
+}
+
+__GHOST(nested2_group_join) {
+  __reverts(nested2_group_split);
   __admitted();
 }
 
@@ -763,6 +774,11 @@ __GHOST(nested3_group_split) {
   __admitted();
 }
 
+__GHOST(nested3_group_join) {
+  __reverts(nested3_group_split);
+  __admitted();
+}
+
 __GHOST(nested4_group_split) {
   __requires("dim1 : int, dim2 : int, dim3 : int");
   __requires("start: int, stop: int, step: int, split: int, items:  (int * int * int * int) -> HProp");
@@ -773,6 +789,10 @@ __GHOST(nested4_group_split) {
   __admitted();
 }
 
+__GHOST(nested4_group_join) {
+  __reverts(nested4_group_split);
+  __admitted();
+}
 
 __GHOST(group_join) {
   __reverts(group_split);

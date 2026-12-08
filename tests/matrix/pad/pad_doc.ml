@@ -2,9 +2,9 @@ open Optitrust
 open Target
 open Prelude
 
+let _ = Flags.typechecking_mode := ProofPreserving
+
 let _ =
   Run.script_cpp (fun _ ->
-      !!Matrix.tile
-        ~block_size:(trm_find_var "block_size" [])
-        ~index_dim:1
-        [ cVarDef "a" ])
+      !!Matrix.pad ~padded_dim:2 ~offset:1 [cFunDef "main"; cVarDef "a"];
+  )
