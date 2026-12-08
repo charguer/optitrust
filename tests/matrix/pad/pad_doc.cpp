@@ -1,7 +1,18 @@
-#include <optitrust.h>
-int f(int N1, int N2, int N3, int i1, int i2, int i3) {
-  int const block_size = 10;
-  float * const a = MALLOC3(float, N1, N2, N3);
-  a[MINDEX3(N1, N2, N3, i1, i2, i3)] = 0;
+#include <optitrust_models.h>
+
+int main() {
+  __pure();
+  int* const a = (int*) malloc(MSIZE2(32, 32) * sizeof(int));
+  for (int i = 0; i < 32; i++) {
+  __strict();
+  __xwrites("for j in 0..32 -> &a[MINDEX2(32, 32, i, j)] ~~> 0");
+    for (int j = 0; j < 32; j++) {
+      __strict();
+      __xwrites("&a[MINDEX2(32, 32, i, j)] ~~> 0");
+      a[MINDEX2(32, 32, i, j)] = 0;
+    }
+  }
+
+  free(a);
+  return 0;
 }
-// Partir avec 3 dim, pas de chiffres, mettre des variables

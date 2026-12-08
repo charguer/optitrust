@@ -1,74 +1,80 @@
-#include <optitrust.h>
+#include <optitrust_models.h>
 
-int main() {
-  const int a_blocks = (10 + (2 - 1)) / 2;
-  float* const a = (float*)malloc(MSIZE2(a_blocks, 2) * sizeof(float));
-  const int b_blocks = (10 + (2 - 1)) / 2;
-  float* const b = (float*)malloc(MSIZE3(b_blocks, 2, 10) * sizeof(float));
-  const int c_blocks = (10 + (2 - 1)) / 2;
-  float* const c = (float*)malloc(MSIZE4(10, 10, c_blocks, 2) * sizeof(float));
-  for (int i = 0; i < 10; i++) {
-    a[MINDEX2(a_blocks, 2, i / 2, i % 2)] = i + 1;
-    b[MINDEX3(b_blocks, 2, 10, 5 / 2, 5 % 2, i)] = i + 1;
-    c[MINDEX4(10, 10, c_blocks, 2, 5, 5, i / 2, i % 2)] = i + 1;
-  }
-}
-
-int main2() {
-  const int a_blocks = (10 + (2 - 1)) / 2;
-  float* const a = (float*)calloc(MSIZE2(a_blocks, 2), sizeof(float));
-  const int b_blocks = (10 + (2 - 1)) / 2;
-  float* const b = (float*)calloc(MSIZE3(b_blocks, 2, 10), sizeof(float));
-  const int c_blocks = (10 + (2 - 1)) / 2;
-  float* const c = (float*)calloc(MSIZE4(c_blocks, 2, 10, 10), sizeof(float));
-  for (int i = 0; i < 10; i++) {
-    a[MINDEX2(a_blocks, 2, i / 2, i % 2)] = i + 1;
-    b[MINDEX3(b_blocks, 2, 10, 5 / 2, 5 % 2, i)] = i + 1;
-    c[MINDEX4(c_blocks, 2, 10, 10, 5 / 2, 5 % 2, 5, i)] = i + 1;
-  }
-}
-
-int main3() {
-  const int a_blocks = (10 + (2 - 1)) / 2;
-  float* const a = (float*)malloc(MSIZE3(a_blocks, 2, 10) * sizeof(float));
-  float* const b = (float*)malloc(MSIZE2(10, 10) * sizeof(float));
-  for (int i = 0; i < 10; i++) {
-    a[MINDEX3(a_blocks, 2, 10, 2 / 2, 2 % 2, i)] = i + 1;
-    b[MINDEX2(10, 10, 2, i)] = a[MINDEX3(a_blocks, 2, 10, 2 / 2, 2 % 2, i)];
-  }
-}
-
-int main4() {
-  int N1 = 10;
-  const int block_size = 5;
-  const int nb_blocks = 2;
-  float* const a =
-      (float*)malloc(MSIZE2(nb_blocks, block_size) * sizeof(float));
-  a[MINDEX2(nb_blocks, block_size, 4 / block_size, 4 % block_size)] = 42;
-}
-
-int main5() {
-  int N1 = 10;
-  const int block_size = 5;
-  const int a_blocks = (N1 + (block_size - 1)) / block_size;
-  float* const a = (float*)malloc(MSIZE2(a_blocks, block_size) * sizeof(float));
-  a[MINDEX2(a_blocks, block_size, 4 / block_size, 4 % block_size)] = 42;
-}
-
-int main6(int N1, int nb_blocks, int block_size) {
-  float* const a =
-      (float*)malloc(MSIZE2(nb_blocks, block_size) * sizeof(float));
-  for (int i = 0; i < nb_blocks; i++) {
-    for (int j = 0; j < block_size; j++) {
-      a[MINDEX2(nb_blocks, block_size, (i * block_size + j) / block_size,
-                (i * block_size + j) % block_size)] = 42;
+int main1 ()  {
+  __pure();
+  int* const a = (int*) malloc(MSIZE2(32, 32 + 1) * sizeof(int));
+  const __ghost_fn __ghost_pair_1 = __ghost_begin(nested2_group_split, "dim1 := 32, start := 0, stop := 32 + 1, step := 1, split := 32, items := fun (i1: int) (i2: int) -> &a[MINDEX2(32, 32 + 1, i1, i2)] ~> UninitCell");
+  int* const b = (int*) malloc(MSIZE2(32, 32) * sizeof(int));
+   for (int i = 0; i < 32; i++) {
+    __strict();
+    __xwrites("for j in 0..32 -> &a[MINDEX2(32, 32 + 1, i, j)] ~~> i + j");
+     for (int j = 0; j < 32; j++) {
+      __strict();
+      __xwrites("&a[MINDEX2(32, 32 + 1, i, j)] ~~> i + j");
+      a[MINDEX2(32, 32 + 1, i, j)] = i + j;
     }
   }
+   for (int i = 0; i < 32; i++) {
+    __strict();
+    __xwrites("for j in 0..32 -> &b[MINDEX2(32, 32, i, j)] ~~> i + j");
+    __xreads("for j in 0..32 -> &a[MINDEX2(32, 32 + 1, i, j)] ~~> i + j");
+     for (int j = 0; j < 32; j++) {
+      __strict();
+      __xwrites("&b[MINDEX2(32, 32, i, j)] ~~> i + j");
+      __xreads("&a[MINDEX2(32, 32 + 1, i, j)] ~~> i + j");
+      b[MINDEX2(32, 32, i, j)] = a[MINDEX2(32, 32 + 1, i, j)];
+    }
+  }
+  __ghost_end(__ghost_pair_1);
+  free(a);
+  free(b);
+  return 0;
 }
 
-int test() {
-  const int a_blocks = (10 + (2 - 1)) / 2;
-  float* const a = (float*)calloc(MSIZE2(a_blocks, 2), sizeof(float));
-  a[MINDEX2(a_blocks, 2, 2 / 2, 2 % 2)] = 10;
-  return 1;
+int main2 ()  {
+  int* const a = (int*) malloc(MSIZE2(32 + 10, 32) * sizeof(int));
+  const __ghost_fn __ghost_pair_2 = __ghost_begin(nested1_group_split, "start := 0, stop := 32 + 10, step := 1, split := 32, items := fun (i1: int) -> for i2 in 0..32 -> &a[MINDEX2(32 + 10, 32, i1, i2)] ~> UninitCell");
+   for (int i = 0; i < 32; i++) {
+     for (int j = 0; j < 32; j++) { a[MINDEX2(32 + 10, 32, i, j)] = i + j; }
+  }
+  int sum = 0;
+   for (int i = 0; i < 32; i++) {
+     for (int j = 0; j < 32; j++) { sum += a[MINDEX2(32 + 10, 32, i, j)]; }
+  }
+  __ghost_end(__ghost_pair_2);
+  free(a);
+  return 0;
+}
+
+int main3 ()  {
+  float* const a = (float*) malloc(MSIZE3(16 + 2, 32 + 4, 8 + 16) * sizeof(float));
+  const __ghost_fn __ghost_pair_5 = __ghost_begin(nested3_group_split, "dim1 := 16 + 2, dim2 := 32 + 4, start := 0, stop := 8 + 16, step := 1, split := 8, items := fun (i1: int) (i2: int) (i3: int) -> &a[MINDEX3(16 + 2, 32 + 4, 8 + 16, i1, i2, i3)] ~> UninitCell");
+  const __ghost_fn __ghost_pair_4 = __ghost_begin(nested2_group_split, "dim1 := 16 + 2, start := 0, stop := 32 + 4, step := 1, split := 32, items := fun (i1: int) (i2: int) -> for i3 in 0..8 -> &a[MINDEX3(16 + 2, 32 + 4, 8 + 16, i1, i2, i3)] ~> UninitCell");
+  const __ghost_fn __ghost_pair_3 = __ghost_begin(nested1_group_split, "start := 0, stop := 16 + 2, step := 1, split := 16, items := fun (i1: int) -> for i3 in 0..8 -> for i2 in 0..32 -> &a[MINDEX3(16 + 2, 32 + 4, 8 + 16, i1, i2, i3)] ~> UninitCell");
+  int* const b = (int*) malloc(MSIZE4(64, 16, 32, 8 + 32) * sizeof(int));
+  const __ghost_fn __ghost_pair_6 = __ghost_begin(nested4_group_split, "dim1 := 64, dim2 := 16, dim3 := 32, start := 0, stop := 8 + 32, step := 1, split := 8, items := fun (i1: int) (i2: int) (i3: int) (i4: int) -> &b[MINDEX4(64, 16, 32, 8 + 32, i1, i2, i3, i4)] ~> UninitCell");
+   for (int i = 0; i < 16; i++) {
+     for (int j = 0; j < 32; j++) {
+       for (int k = 0; k < 8; k++) {
+        a[MINDEX3(16 + 2, 32 + 4, 8 + 16, i, j, k)] = (float) i + j + k;
+      }
+    }
+  }
+  int sum = 0;
+   for (int i = 0; i < 64; i++) {
+     for (int j = 0; j < 16; j++) {
+       for (int k = 0; k < 32; k++) {
+         for (int l = 0; l < 8; l++) {
+          b[MINDEX4(64, 16, 32, 8 + 32, i, j, k, l)] = (i + j + k) * l;
+        }
+      }
+    }
+  }
+  __ghost_end(__ghost_pair_3);
+  __ghost_end(__ghost_pair_4);
+  __ghost_end(__ghost_pair_5);
+  free(a);
+  __ghost_end(__ghost_pair_6);
+  free(b);
+  return 0;
 }
