@@ -1151,3 +1151,97 @@ let tile_at ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int)
     in
     let new_items = Mlist.merge (Mlist.push_back new_d lfront) lback in
     trm_seq ?result new_items
+
+let var_malloc = toplevel_var "malloc"
+
+(* copy-pasted from module Matrix_trm *)
+(* let msize_inv t =
+match trm_apps_inv t with
+  | Some (f, dims) ->
+    let n = List.length dims in
+    if n <= max_nb_dims then
+      begin match trm_var_inv f with
+      | Some f when var_eq f (msize_var n) -> Some dims
+      | _ -> None
+      end
+    else None
+  | _ -> None *)
+(*
+let var_array = toplevel_var "array"
+
+let rec change_dim_matrix_on ?(correct_position = false) (padded_dimension : int) (offset : int) (t : trm) : trm =
+  (* Printf.printf "in change_dim_matrix_on: \n calling with term :\n %s\n" (Ast_to_text.ast_to_string t); *)
+  match t.desc with
+  | Trm_let ((v, ty), body) when (var = v.name) -> (* Case of allocation *)
+    trm_map (change_dim_matrix_on ~correct_position:true ~var total_dimension padded_dimension offset) t
+  | Trm_apps ({desc = Trm_prim (_, Prim_binop Binop_array_access)}, [{desc = Trm_var v}; arg], _, _) when (var = v.name) -> (* Case of access *)
+    (* Printf.printf "in change_dim_matrix_on: \n found an access term to variable calling with term :\n %s\n
+    With arg of access : %s\n" (Ast_to_text.ast_to_string t) (Ast_to_text.ast_to_string arg); *)
+    trm_map (change_dim_matrix_on ~correct_position:true ~var total_dimension padded_dimension offset) t
+  | _ ->
+  if correct_position then begin
+    match (msize_inv t), (mindex_inv t) with
+    | Some _, Some _ -> failwith "impossible"
+    | Some dims, None ->
+      let sz = List.length dims in
+      if sz <> total_dimension then
+        failwith "expected MSIZE%d but got MSIZE%d\n" total_dimension sz;
+      let dims' =
+        List.mapi (fun i dim ->
+          let dim' = trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) dim in
+          if (i = (padded_dimension - 1)) then trm_add ~typ:typ_auto dim' (trm_int offset) else dim') dims in
+      msize dims'
+    | None, Some (dims, args) ->
+      let sz = List.length dims in
+      if sz <> total_dimension then
+        failwith "expected MINDEX%d but got MINDEX%d\n" total_dimension sz;
+      (* Printf.printf "Successfully inverted mindex\n"; *)
+      let dims' =
+        List.mapi (fun i dim ->
+          let dim' = trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) dim in
+          if (i = (padded_dimension - 1)) then trm_add ~typ:typ_auto dim' (trm_int offset) else dim') dims in
+      mindex dims' args
+    | None, None ->
+      (* Printf.printf "in change_dim_matrix: \n Did not recognize a msize or mindex call in :\n %s\n" (Ast_to_text.ast_to_string t); *)
+      trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) t
+    end
+  else
+    trm_map (change_dim_matrix_on ~correct_position ~var total_dimension padded_dimension offset) t *)
+  (* Pattern.pattern_match t [
+    (* Pattern.(trm_let !__ !__ !__) (fun v ty rest () ->
+      Printf.printf "The pattern matching case of 'let' worked succesfully";
+      Pattern.pattern_match rest [ *)
+    Pattern.(__) (fun () -> failwith "TODO");
+    (* Pattern.(trm_cast (__) (trm_apps1 (trm_specific_var var_malloc) (trm_mul !__ !__))) (fun msize_call size_of () ->
+      failwith "TODO" *)
+          (* Pattern.when_ (var = v.name);
+      match msize_inv msize_call with
+      | Some dims ->
+        let dims' = List.mapi (fun i dim -> if (i = (padded_dimension - 1)) then trm_add ~typ:typ_auto dim (trm_int offset) else dim) dims in
+          trm_let (v, ty) (trm_apps (trm_var var_malloc) [trm_mul ~typ:typ_auto (msize dims') (size_of)])
+      | None -> t
+
+
+          )] *)
+    Pattern.(trm_array_get (trm_var (check (fun v -> var = v.name))) !__) (fun mindex_call () ->
+      match mindex_inv mindex_call with
+      | Some (dims, args) -> failwith "TODO"
+      | None -> t
+    );
+    Pattern.(__) (fun () -> Printf.printf "going inside the default case \n";
+    Printf.printf "With the argument : %s\n" (Ast_to_text.ast_to_string t);
+    t)
+    ] *)
+(*
+let change_dim_matrix ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (t : trm) : trm =
+  trm_map (change_dim_matrix_on ~correct_position:false ~var total_dimension padded_dimension offset) t *)
+
+(* let pad_on ~(var : string) (total_dimension : int) (padded_dimension : int) (offset : int) (span : Dir.span) (t : trm) : trm =
+  update_span_helper span t (fun span_instrs ->
+    let subst_span_instrs = Mlist.map (change_dim_matrix ~var total_dimension padded_dimension offset) span_instrs
+  (* Supposed to modify the call to msize by changing the dimension we want. *)
+  in [TrmMlist subst_span_instrs]) *)
+
+(** [pad] adds an offset to the selected dimension for allocation and access of the array [var] *)
+let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
+  Target.apply_at_target_paths (Matrix_core.pad_aux ~padded_dim ~offset) tg
