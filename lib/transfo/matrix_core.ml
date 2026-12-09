@@ -345,18 +345,18 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
         let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
 
         let open Resource_formula in
-        let inner_body = formula_repr (Matrix_trm.access (trm_var var) dims' (List.map trm_var indices)) (trm_uninit_cell ~mem_typ:mem_typ_any ()) in
+        let inner_body = formula_repr (Matrix_trm.access (trm_var var) dims' (List.map trm_var (List.rev indices))) (trm_uninit_cell ~mem_typ:mem_typ_any ()) in
         (* let inner_body = formula_uninit_cell (trm_address_of (trm_get_array_access (trm_var var) (mindex dims' (List.map trm_var (items_args @ group_args))))) in *)
 
         let items_body = List.fold_left2
           (fun formula var dim ->
             trm_apps ~annot:formula_annot trm_group [formula_range (trm_int 0) dim (trm_step_one ()); formula_fun [var, typ_int] formula])
           inner_body
-          group_args
-          rest_dims
+          (List.rev group_args)
+          (List.rev rest_dims)
         in
 
-        let items = formula_fun (List.map (fun var -> (var, typ_int)) items_args) items_body in
+        let items = formula_fun (List.map (fun var -> (var, typ_int)) (List.rev items_args)) items_body in
 
         let (_, ghost_begin, ghost_end) = Resource_trm.ghost_pair (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items])) in
 

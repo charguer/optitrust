@@ -288,7 +288,15 @@ let%transfo tile ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int
 
 
 (** [pad ~padded_dim ~offset tg]: expects the target to point to the variable initialization malloc, and [offset] is supposed to be positive.
-The padded dimension index starts at 1. So, padding the second dimension requires [padded_dim = 2] *)
+The dimensions are indexed from the left, and the index starts at one.
+e.g.
+a[MINDEX2(32, 32, i, j)]
+=====>
+[pad ~padded_dim:2 ~offset:32 [cVarDef "a"]]
+=====>
+a[MINDEX2(32, 32 + 32, i, j)]
+*)
+
 let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
   Trace.justif_always_correct ();
   Target.iter (fun p ->
