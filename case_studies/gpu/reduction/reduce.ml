@@ -13,7 +13,7 @@ let log_tpb = 8
 let tpb = 1 lsl log_tpb
 let stride = 2
 
-let stage_ok = fun i -> i = 6
+let stage_ok = fun i -> true (* i = 6 *)
 
 let parallelize_reduction ?(temp_sums: string option) (inner_loop: string) (outer_loop: string) (sum_var: string): unit = begin
   bigstep (Printf.sprintf "parallelize reduction for %s,%s,%s" inner_loop outer_loop sum_var);
