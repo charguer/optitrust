@@ -77,15 +77,15 @@ __global__ void transposeOptiTrustNoConflicts(float* d_b, const float* d_a, int 
   const int __x2 = threadIdx.x / 32;
   const int __y2 = threadIdx.x % 32;
   for (int j = 0; j < 2; j++) {
-    tile[1024 * 0 + 528 * j + 33 * __y1 + __x1] =
+    tile[1056 * 0 + 528 * j + 33 * __y1 + __x1] =
         d_a[32 * __by0 * W + 16 * j * W + __y1 * W + 32 * __bx0 + __x1];
   }
   __syncthreads();
   for (int j = 0; j < 2; j++) {
     d_b[32 * __bx0 * H + 16 * j * H + __x2 * H + 32 * __by0 + __y2] =
-        tile[1024 * 0 + 16 * j + 33 * __y2 + __x2];
+        tile[1056 * 0 + 16 * j + 33 * __y2 + __x2];
   }
-}
+} /*@*/
 
  __global__ void transposeOptiTrustSimplified(const float* d_a, float* d_b, int H, int W)  /*@*/{
   // const int dH = H / 32;

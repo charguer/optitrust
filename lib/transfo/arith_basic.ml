@@ -121,11 +121,11 @@ let compose (fs : (expr -> expr) list) : (expr -> expr) =
     aux fs e
 
 let _ = (Cuda_lowering.index_simpl := Arith_core.(fun t ->
-  let n = ref 0 in
+  (* let n = ref 0 in *)
   let dbg t =
-    let (e, a) = trm_to_expr t in
+    (* let (e, a) = trm_to_expr t in
     Printf.printf "simpl%i: %s\n" !n (expr_to_string a e);
-    n := !n + 1;
+    n := !n + 1; *)
     t
   in
   dbg t |>

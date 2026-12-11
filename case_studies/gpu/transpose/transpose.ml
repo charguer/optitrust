@@ -6,7 +6,7 @@ let _ = Flags.recompute_resources_between_steps := false
 let _ = Flags.disable_stringreprs := true
 let _ = Flags.save_ast_for_steps := Some Flags.Steps_important
 
-let stage_ok = fun i -> i = 7
+let stage_ok = fun i -> true
 
 let _ = Run.script_cpp_stage (stage_ok) (fun () ->
   (* Hoist global memories *)
@@ -47,8 +47,8 @@ let _ = Run.script_cpp_stage (stage_ok) (fun () ->
 
   let tpb = [(trm_int 16);tile_size] in
   let bpg = [trm_exact_div_int h tile_size;trm_exact_div_int w tile_size] in
-  (* sizeof(float) * 32 * 32 *)
-  let smem_szs = [trm_mul_int (trm_sizeof typ_f32) (trm_mul_int tile_size tile_size)] in
+  (* sizeof(float) * 32 * (32 + 1) *)
+  let smem_szs = [trm_mul_int (trm_sizeof typ_f32) (trm_mul_int tile_size (trm_add_int tile_size (trm_int 1)))] in
 
   (* Wrap kernel body in launch and kill calls *)
   !! Gpu.create_kernel_launch bpg tpb smem_szs
@@ -76,6 +76,7 @@ let _ = Run.script_cpp_stage (stage_ok) (fun () ->
 
   (* LATER: combination transform to automate most of this (finding nests, converting to real thread for at the end) *)
 
+  !! Matrix.pad ~padded_dim:4 ~offset:1 [cVarDef "tile"];
   !! Resources.ensure_computed ();
 )
 
@@ -101,13 +102,10 @@ let _ = Run.script_cpp_stage (stage_ok) (fun () ->
   (* !! Instr.move ~dest:[tAfter; cMark kernel_mark] [cCall "kernel_teardown_begin"]; *)
   !! Resources.make_strict_loop_contracts [];
   !! Gpu.magic_barrier_to_teardown_sync [cCall "magic_barrier"];
-)
+(* )
 
-let _ = Run.script_cpp_stage (stage_ok) (fun () ->
+let _ = Run.script_cpp_stage (stage_ok) (fun () -> *)
   !! Marks.add "kernel_sequence" [cSeq ~instrs_pred:(Target.target_list_one_st [cCall "kernel_launch"]) ()];
-  (* TODO: have to disable resource checking temporarily because placement of ghost trips up printer *)
-  (* !! Trace.wrap_proof_repairing (fun () ->
-    Trace.without_resource_computation_between_steps (fun () -> *)
   !! Instr.move ~dest:[tFirst; cMark "kernel_sequence"] [cCall "kernel_launch"];
   !! Gpu.generate_cuda ~check_expected:true ();
 )
