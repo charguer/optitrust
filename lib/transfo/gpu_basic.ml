@@ -461,7 +461,103 @@ let smem_spec ?(alloc_mark="") ?(free_mark="") (chop_dims: int): (trm list * trm
     trm_seq_nobrace (Mlist.insert_mark_at 0 free_mark instrs)
   );
   cell_var = var_smem;
-  extra_patterns = (fun (var,_) aux -> []);
+  extra_patterns = (fun (var,_) aux -> [
+    Resource_trm.(Pattern.(trm_let !__ __ (trm_apps1 (trm_specific_var var_ghost_begin) (trm_apps (trm_var !__) __ (
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ !__) ^::
+      (pair __ (trm_fun (!__ ^:: !__ ^:: !__ ^:: !__ ^:: nil) __ !__ __)) ^:: __
+    ) __)))) (fun ghost_pair_var v dim1 dim2 dim3 start stop step split idx1 idx2 idx3 idx4 items () ->
+      let open Resource_formula in
+      let open Resource_trm in
+
+      (* TODO: generalize to nestedN *)
+      Pattern.when_ (
+        (* TODO: generalize to
+        (0 < chop_dims) && (chop_dims < 3) && *)
+        (chop_dims = 2) &&
+        ("nested4_group_split" = v.name) &&
+        (is_free_var_in_trm var items));
+
+      let items = aux items in
+      (* TODO: use and generalize `pointwise_fors` ? *)
+      let mk_inner_items a b s =
+        formula_group (fst idx3) (formula_range (trm_int 0) dim3 (trm_int 1)) (
+          formula_group (fst idx4) (formula_range a b s) items
+        )
+      in
+      let pre2 = [mk_inner_items start stop step] in
+      let post2 = [
+        mk_inner_items start split step;
+        mk_inner_items split stop step;
+      ] in
+      let pre1 = List.map (formula_desyncgroup (fst idx2) dim2) pre2 in
+      let post1 = List.map (formula_desyncgroup (fst idx2) dim2) post2 in
+      let pre0 = List.map (formula_desyncgroup (fst idx1) dim1) pre1 in
+      let post0 = List.map (formula_desyncgroup (fst idx1) dim1) post1 in
+      let mk_res r = Resource_set.make ~linear:(List.map (fun f -> (new_anon_hyp (), f)) r) () in
+      let contract2 = { empty_strict_loop_contract with
+        iter_contract = {
+          pre = mk_res pre2;
+          post = mk_res post2;
+        };
+      } in
+      let contract2_rev = { empty_strict_loop_contract with
+        iter_contract = {
+          pre = mk_res post2;
+          post = mk_res pre2;
+        };
+      } in
+      let contract1 = { empty_strict_loop_contract with
+        iter_contract = {
+          pre = mk_res pre1;
+          post = mk_res post1;
+        };
+      } in
+      let contract1_rev = { empty_strict_loop_contract with
+        iter_contract = {
+          pre = mk_res post1;
+          post = mk_res pre1;
+        };
+      } in
+      let contract0 = FunSpecContract({
+        pre = mk_res pre0;
+        post = mk_res post0;
+      }) in
+      let contract0_rev = FunSpecContract({
+        pre = mk_res post0;
+        post = mk_res pre0;
+      }) in
+      let mk_range (idx, _) dim =
+        { index = idx; start = trm_int 0; direction = DirUp; stop = dim; step = trm_int 1 }
+      in
+      (* TOOD: should we use GpuThread ? then need to get ThreadsCtx from context. *)
+      let forward_fn = trm_fun ~contract:contract0 [] typ_auto (trm_for ~mode:(MagicThread false) ~contract:contract1 (mk_range idx1 dim1) (
+        trm_for ~mode:(MagicThread false) ~contract:contract2 (mk_range idx2 dim2) (
+          ghost (ghost_call (Matrix_core.ghost_nested_group_split 2) [
+            "dim1", dim3;
+            "start", start; "stop", stop; "step", step;
+            "split", split; "items", formula_fun [idx3; idx4] items
+          ])
+        )
+      )) in
+      let backward_fn = trm_fun ~contract:contract0_rev [] typ_auto (trm_for ~mode:(MagicThread false) ~contract:contract1_rev (mk_range idx1 dim1) (
+        trm_for ~mode:(MagicThread false) ~contract:contract2_rev (mk_range idx2 dim2) (
+          ghost (ghost_call (Matrix_core.ghost_nested_group_join 2) [
+            "dim1", dim3;
+            "start", start; "stop", stop; "step", step;
+            "split", split; "items", formula_fun [idx3; idx4] items
+          ])
+        )
+      )) in
+      let ghost_with_reverse = trm_apps (trm_var var_with_reverse) [forward_fn; backward_fn] in
+      ghost_begin ghost_pair_var { ghost_fn = ghost_with_reverse; ghost_args = []; ghost_bind = [ ] }
+    );
+  ]);
 }
 
 (* There is a separate handler for variables that are aliases of shared memory resources.

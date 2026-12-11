@@ -306,10 +306,81 @@ let local_name_aux (mark : mark)
       trm_add_mark mark final_trm
     end
 
-(* TODO:
-let var_ghost_ro_matrix2_focus = toplevel_var_with_dim "ro_matrix%d_focus"
-*)
+(** returns the sublist made with the n first elements of l. Expects n to be smaller than the size of the list *)
+let rec split_at n l =
+  match n, l with
+  | 0, _ | _, [] -> [], l
+  | n, x :: xs ->
+      let left, right = split_at (n - 1) xs in
+      x :: left, right
 
+(* let make_formula_group (index : var) (dim : trm) : formula =
+  let range = { index; start = trm_int 0; direction = DirUp; stop = dim; step = trm_step_one () } in
+  formula_group index range *)
+
+let inverse_ghost : trm option ref = ref None
+
+let ghost_nested_group_split i = toplevel_var (Printf.sprintf "nested%d_group_split" i)
+
+let ghost_nested_group_join i = toplevel_var (Printf.sprintf "nested%d_group_join" i)
+
+(** [pad_aux var padded_dim offset t]: adds an offset to the selected dimension in calls to MINDEX and MSIZE.
+      [t] - ast of the call to let_alloc or MINDEX.*)
+let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
+  match mindex_inv t with
+  | Some (dims, indices) ->
+    let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+    mindex dims' indices
+  | None -> match let_alloc_inv t with
+      | Some (var, typ, dims, init) ->
+
+        let indices = List.mapi (fun i _ -> new_var (Printf.sprintf "i%d" (i+1))) dims in
+        let (items_args, group_args) = split_at padded_dim indices in
+        let (n_firsts_dims, rest_dims) = split_at (padded_dim - 1) dims in
+        let n_firsts_args = List.mapi (fun i dim -> (Printf.sprintf "dim%d" (i+1), dim)) n_firsts_dims in
+
+        let modified_dim = List.hd rest_dims in
+        let rest_dims = List.tl rest_dims in
+
+        let dims' = List.mapi (fun i dim -> if i = (padded_dim - 1) then trm_add ~typ:typ_int dim (trm_int offset) else dim) dims in
+
+        let open Resource_formula in
+        let inner_body = formula_repr (Matrix_trm.access (trm_var var) dims' (List.map trm_var indices)) (trm_uninit_cell ~mem_typ:mem_typ_any ()) in
+        (* let inner_body = formula_uninit_cell (trm_address_of (trm_get_array_access (trm_var var) (mindex dims' (List.map trm_var (items_args @ group_args))))) in *)
+
+        let items_body = List.fold_left2
+          (fun formula var dim ->
+            trm_apps ~annot:formula_annot trm_group [formula_range (trm_int 0) dim (trm_step_one ()); formula_fun [var, typ_int] formula])
+          inner_body
+          group_args
+          rest_dims
+        in
+
+        let items = formula_fun (List.map (fun var -> (var, typ_int)) items_args) items_body in
+
+        let (_, ghost_begin, ghost_end) = Resource_trm.ghost_pair (ghost_call (ghost_nested_group_split padded_dim) (n_firsts_args @ ["start", trm_int 0; "stop", trm_add ~typ:typ_int modified_dim (trm_int offset); "step", trm_step_one (); "split", modified_dim; "items", items])) in
+
+        begin
+          match !inverse_ghost with
+          | Some _ -> failwith "Matrix_core.pad_aux: expected !inverse_ghost to be empty"
+          | None -> inverse_ghost := Some ghost_end
+        end;
+
+        Nobrace.trm_seq_nomarks
+        [let_alloc var typ dims' ~zero_init:init;
+        ghost_begin]
+      | None -> match free_inv t with
+        | Some var ->
+          let ghost_end = Option.unsome_or_else !inverse_ghost (fun _ -> failwith "Matrix_core.pad_aux: expected !inverse_ghost to be empty") in
+          inverse_ghost := None;
+          Nobrace.trm_seq_nomarks [ghost_end; free var]
+
+        | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
+
+(* formula_fun args (: (var * typ) list) body (: trm) *)
+(* { index; start = trm_int 0; direction = DirUp; stop = size; step = trm_step_one () } *)
+(* items := fun i1 i2 -> &a[MINDEX2(32, 32 + 1, i1, i2)] ~> UninitCell *)
+(* Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]) *)
 (* NOTE: these are the names used by convention in the optitrust header definition.
    a simpler number-based convention could be used instead. *)
 let index_names = ["i"; "j"]

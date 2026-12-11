@@ -530,7 +530,7 @@ let rec apply_bottom_up (f : expr -> expr) (e : expr) : expr =
   match e.expr_desc with
   | Expr_sum wes -> f (mk (Expr_sum (apply_wexprs wes)))
   | Expr_prod wes -> f (mk (Expr_prod (apply_wexprs wes)))
-  | Expr_binop (op, e1, e2) -> f (mk (Expr_binop (op, f e1, f e2)))
+  | Expr_binop (op, e1, e2) -> f (mk (Expr_binop (op, apply_bottom_up f e1, apply_bottom_up f e2)))
   | _ -> f e (* LATER: don't use a catch-all branch, as it is error prone in case we add constructors *)
 
 (** [normalize e]: applies [normalize_one] in a bottom up fashion *)
@@ -819,9 +819,9 @@ let rec same_expr (a : expr) (b : expr) : bool =
     | (Expr_float a, Expr_float b) -> a = b
     | (Expr_atom (a,purity_a), Expr_atom (b,purity_b)) -> purity_a.redundant && purity_b.redundant && a = b
     | (Expr_sum a, Expr_sum b) | (Expr_prod a, Expr_prod b) ->
-       List.for_all2 same_wexprs a b
+      List.length a = List.length b && List.for_all2 same_wexprs a b
     | (Expr_binop (op1, a1, a2), Expr_binop (op2, b1, b2)) ->
-       (op1 = op2) && (same_expr a1 b1) && (same_expr a2 b2)
+      (op1 = op2) && (same_expr a1 b1) && (same_expr a2 b2)
     | _ -> false
   and same_wexprs ((a_w, a_e) : wexpr) ((b_w, b_e) : wexpr) : bool =
     (a_w = b_w) && (same_expr a_e b_e)
@@ -847,6 +847,26 @@ let cancel_div_floor_prod (wes : wexprs) (e : expr) : wexprs option =
         | Some res -> Some ((wi,ei)::res)
         end in
   aux wes e
+
+let is_positive (e : expr) : bool =
+  match e.expr_desc with
+  | Expr_int n -> n > 0
+  | Expr_prod wes -> List.for_all (fun (w, _) -> w > 0) wes
+  | _ -> false
+
+(* Check if wes2 is a sub-multiset of wes1; if so, return wes1 with wes2 removed *)
+let cancel_prod_in_prod (wes1 : wexprs) (wes2 : wexprs) : wexprs option =
+  let rec aux (remaining : wexprs) (to_remove : wexprs) : wexprs option =
+    match to_remove with
+    | [] -> Some remaining
+    | (w, e) :: rest ->
+      let found = ref false in
+      let remaining' = List.filter (fun (w', e') ->
+        if not !found && w = w' && same_expr e e' then (found := true; false)
+        else true) remaining in
+      if !found then aux remaining' rest else None
+  in
+  aux wes1 wes2
 
 (** [gather_one e]: regroups similar expression that appear inside a same product
     or sum. For example, [2 * e1 + (-1)*e1] simplifies to [e1] and
@@ -876,38 +896,62 @@ let rec gather_one (e : expr) : expr =
   match e.expr_desc with
   | Expr_sum wes -> mk (Expr_sum (gather_wexprs wes))
   | Expr_prod wes -> mk (Expr_prod (gather_wexprs wes))
-  (* simplify  [(a / b) / c] into [a / (b * c)] *)
-  | Expr_binop (Binop_trunc_div, { expr_desc = Expr_binop (Binop_trunc_div, e1, e2); _ }, e3) ->
-      let e23 = normalize_one (mk (Expr_prod [(1, e2); (1, e3)])) in
-      gather_one (mk (Expr_binop (Binop_trunc_div, e1, e23))) (* attempt further simplifications *)
+  (* trunc_div(trunc_mod(a, b), b) = 0, for b > 0 *)
+  | Expr_binop (Binop_trunc_div,
+                { expr_desc = Expr_binop (Binop_trunc_mod, _a, b1); _ },
+                b2)
+    when same_expr b1 b2 && is_positive b2 ->
+    expr_int ?loc ~typ:(Option.unsome e.expr_typ) 0
+  (* (k*x + y) % n = y % n, when n | k *)
+  | Expr_binop (Binop_trunc_mod,
+                { expr_desc = Expr_sum [(1, { expr_desc = Expr_prod [(1, { expr_desc = Expr_int k; _}); (1, _x)]; _ }); (1, _y)]; _ },
+                { expr_desc = Expr_int n; _ })
+    when n > 0 && k mod n = 0 ->
+    expr_binop ?loc ~typ:(expr_typ e) Binop_trunc_mod
+      (mk (Expr_sum [(1, _y)]))
+      (mk (Expr_int n))
+    (* simplify  [(a / b) / c] into [a / (b * c)] *)
+  | Expr_binop (Binop_trunc_div, { expr_desc = Expr_binop (Binop_trunc_div, e1, e2); _ }, e3)
+    when (match e2.expr_desc with Expr_prod wes -> List.for_all (fun (w,_) -> w > 0) wes | _ -> true)
+    && (match e3.expr_desc with Expr_prod wes -> List.for_all (fun (w,_) -> w > 0) wes | _ -> true) ->
+    let e23 = normalize_one (mk (Expr_prod [(1, e2); (1, e3)])) in
+    gather_one (mk (Expr_binop (Binop_trunc_div, e1, e23)))
   (* simplify [a/a] to [1]. *)
   | Expr_binop (Binop_trunc_div, e1, e2) when e1 = e2 && is_deletable e1 ->
     expr_int ?loc ~typ:(Option.unsome e.expr_typ) 1
   (* simplify [(a*b)/(c*a)] to [b/c] and [(a^k*b)/(c*a)] to [(a^(k-1)*b)/c].
       LATER: check is_deletable is called where needed *)
-  | Expr_binop (Binop_trunc_div, ({ expr_desc = Expr_prod wes1; _ } as e1),
-                           ({ expr_desc = Expr_prod wes2; _ } as e2)) ->
-     let rec aux wes1 wes2 : wexprs * wexprs =
-       let add_to_snd k (a,b) = (a,k::b) in
-       match wes2 with
-       | [] -> wes1, []
-       | ((wi,ei) as wei)::wes2rest when wi > 0 ->
-            begin match cancel_div_floor_prod wes1 ei with
-            | None -> add_to_snd wei (aux wes1 wes2rest) (* no occurence of e in numerator *)
-            | Some wes1' ->
-                if wi = 1
-                  then aux wes1' wes2rest  (* remove from list of divisors *)
-                  else aux wes1' (((wi-1),ei)::wes2rest) (* decrement exponent *)
-                  (* LATER: optimize by calling simplify_numerator only once, passing the power [wn]
-                    to that function *)
-            end
-       | wei::wes2rest -> (* not a cancellable item *)
-           add_to_snd wei (aux wes1 wes2rest)
-       in
-     let wes1',wes2' = aux wes1 wes2 in
-     let e1' = expr_make_like e1 (Expr_prod wes1') in
-     let e2' = expr_make_like e2 (Expr_prod wes2') in
-     normalize_one (mk (Expr_binop (Binop_trunc_div, e1', e2')))
+| Expr_binop (Binop_trunc_div, ({ expr_desc = Expr_prod wes1; _ } as e1),
+                           ({ expr_desc = Expr_prod wes2; _ } as e2))
+  when wes2 <> [] ->
+  (* Rule 1: full-product cancellation — always sound *)
+  (* trunc_div(A * D, D) = A *)
+  begin match cancel_prod_in_prod wes1 wes2 with
+  | Some wes1' -> normalize_one (mk (Expr_prod wes1'))
+  | None ->
+    (* Rule 2: item-by-item cancellation requires positive denominator AND numerator *)
+    if List.for_all (fun (w, _) -> w > 0) wes1
+      && List.for_all (fun (w, _) -> w > 0) wes2 then begin
+      let rec aux wes1 wes2 : wexprs * wexprs =
+        let add_to_snd k (a,b) = (a, k::b) in
+        match wes2 with
+        | [] -> wes1, []
+        | ((wi,ei) as wei)::wes2rest when wi > 0 ->
+          begin match cancel_div_floor_prod wes1 ei with
+          | None -> add_to_snd wei (aux wes1 wes2rest)
+          | Some wes1' ->
+            if wi = 1 then aux wes1' wes2rest
+            else aux wes1' (((wi-1),ei)::wes2rest)
+          end
+        | wei::wes2rest ->
+          add_to_snd wei (aux wes1 wes2rest)
+      in
+      let wes1', wes2' = aux wes1 wes2 in
+      let e1' = expr_make_like e1 (Expr_prod wes1') in
+      let e2' = expr_make_like e2 (Expr_prod wes2') in
+      normalize_one (mk (Expr_binop (Binop_trunc_div, e1', e2')))
+    end else e
+  end
   (* simplify [(a*b)/a] to [b] and [(a^k*b)/a] to [a^(k-1)*b]. *)
   | Expr_binop (Binop_trunc_div, { expr_desc = Expr_prod wes; _ }, e2) -> (* when [e2] is not an [Expr_prod] *)
       begin match cancel_div_floor_prod wes e2 with
@@ -1052,8 +1096,12 @@ let expand_one (e : expr) : expr =
             in
           expr_sum ~typ (List.concat_map expand_cst wes)
       | Expr_prod wes -> (* case: [(e1 + e2) * (e3 + e4) * (e5 + e6)] *)
-          let exprs_in_sum = List.fold_right (aux typ) wes [expr_one ?loc:e.expr_loc typ] in
-          expr_sum_nonweighted ~typ exprs_in_sum
+        (* Expanding a product with negative exponents (division) over a sum
+          can create non-exact divisions, violating the Expr_prod invariant. *)
+        if List.exists (fun (w, _) -> w < 0) wes then e
+        else
+        let exprs_in_sum = List.fold_right (aux typ) wes [expr_one ?loc:e.expr_loc typ] in
+        expr_sum_nonweighted ~typ exprs_in_sum
       | _ -> e
     with Unexpected_non_redundant -> e
     in
@@ -1213,7 +1261,7 @@ let compute_wexpr_sum ~(typ : typ_builtin) ?(loc) (wes:wexprs) : wexpr =
    It returns a single item [(w,e)] describing the numerical result.
    It is either of the form [(1, Expr_int n)] in case the result is the integer [n],
    or of the forme [(1, Expr_float f)] in case the result is the float value [f]. *)
-let compute_wexpr_prod ~(typ : typ_builtin) ?(loc) (wes:wexprs) : wexpr =
+let compute_wexpr_prod ~(typ : typ_builtin) ?(loc) (wes:wexprs) : wexpr option =
   if List.for_all wexpr_is_int wes then begin
     let wes_pos = List.filter (fun (w,_e) -> w >= 0) wes in
     let wes_neg = List.filter (fun (w,_e) -> w < 0) wes in
@@ -1227,12 +1275,14 @@ let compute_wexpr_prod ~(typ : typ_builtin) ?(loc) (wes:wexprs) : wexpr =
       ) 1 wes_select in
     let num = wes_prod wes_pos in
     let denum = wes_prod wes_neg in
-    if denum = 0 then loc_fail loc (Printf.sprintf "compute_wexpr_prod: exact integer division by zero: %d / %d" num denum);
-    if num mod denum <> 0 then
-      loc_fail loc (Printf.sprintf "compute_wexpr_prod: exact integer division is not exact: %d / %d" num denum);
-    let n = num / denum in
-      (1, expr_int ~typ n)
-    end
+    if denum = 0 then
+      loc_fail loc (Printf.sprintf
+        "compute_wexpr_prod: exact integer division by zero: %d / %d" num denum)
+    else if num mod denum <> 0 then
+      None  (* not an exact division: cannot fold to a single integer constant *)
+    else
+      Some (1, expr_int ~typ (num / denum))
+  end
   else begin
     let f = List.fold_left (fun acc (w,e) ->
       check_expr_typ_eq typ (Option.unsome e.expr_typ);
@@ -1241,7 +1291,7 @@ let compute_wexpr_prod ~(typ : typ_builtin) ?(loc) (wes:wexprs) : wexpr =
       | Expr_float f -> compute_power_double f w
       | _ -> assert false
     ) 1. wes in
-    (1, expr_float ~typ f)
+    Some (1, expr_float ~typ f)
   end
 
 (** [compute_one e]: performs simplification of operations between known constants.
@@ -1259,10 +1309,12 @@ let compute_one (e : expr) : expr =
       let we_num = compute_wexpr_sum ~typ:(Option.unsome e.expr_typ) ?loc wes_num in
       mk (Expr_sum (we_num :: wes_rest))
   | Expr_prod wes ->
-      let wes_num, wes_rest = List.partition wexpr_is_numeric wes in
-      if wes_num = [] then e else
-      let we_num = compute_wexpr_prod ~typ:(Option.unsome e.expr_typ) ?loc wes_num in
-      mk (Expr_prod (we_num :: wes_rest))
+    let wes_num, wes_rest = List.partition wexpr_is_numeric wes in
+    if wes_num = [] then e else
+    begin match compute_wexpr_prod ~typ:(Option.unsome e.expr_typ) ?loc wes_num with
+    | None -> e  (* division not exact; leave the product unfolded *)
+    | Some we_num -> mk (Expr_prod (we_num :: wes_rest))
+    end
   (* binary operations on integers *)
   | Expr_binop (op, { expr_desc = Expr_int n1; _}, { expr_desc = Expr_int n2; _}) ->
     let typ = Option.unsome e.expr_typ in

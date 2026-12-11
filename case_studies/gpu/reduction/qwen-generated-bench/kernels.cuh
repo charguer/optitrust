@@ -17,32 +17,6 @@
 #define REDUCE_EPT 2     // elements per thread (512/256)
 #define REDUCE_SMEM (REDUCE_TPB * sizeof(float))
 
-// ===========================================================================
-// PASTE YOUR KERNELS HERE
-// ===========================================================================
-//
-// --- Kernel 0: OptiGPU generated ---
-// __global__ void __kernel0(float* partial_sums, const float* arr, int N) {
-//   ... your OptiGPU kernel body ...
-// }
-//
-// --- Kernel 1: Reference (reduce3) ---
-// __global__ void reduce3_k(float* partial_sums, const float* arr, int N) {
-//   ... your reduce3<float> body ...
-// }
-//
-// --- Kernel 2: Best performing (reduce6) ---
-// __global__ void reduce6_k(float* partial_sums, const float* arr, int N) {
-//   ... your reduce6<float,256,true> body ...
-// }
-//
-// ===========================================================================
-// PLACEHOLDERS — replace with your actual kernels.
-// These are s²e tree-reduction stubs so the build succeeds; they exist
-// only so you can verify the harness works before pasting real code.
-// ===========================================================================
-
-
 #include <cooperative_groups.h>
 namespace cg = cooperative_groups;
 
