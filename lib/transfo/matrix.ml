@@ -288,7 +288,15 @@ let%transfo tile ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int
 
 
 (** [pad ~padded_dim ~offset tg]: expects the target to point to the variable initialization malloc, and [offset] is supposed to be positive.
-The padded dimension index starts at 1. So, padding the second dimension requires [padded_dim = 2] *)
+The dimensions are indexed from the left, and the index starts at one.
+e.g.
+a[MINDEX2(32, 32, i, j)]
+=====>
+[pad ~padded_dim:2 ~offset:32 [cVarDef "a"]]
+=====>
+a[MINDEX2(32, 32 + 32, i, j)]
+*)
+
 let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
   Trace.justif_always_correct ();
   Target.iter (fun p ->
@@ -302,30 +310,3 @@ let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
      [cDelete ~arg:[cVar x.name] ()]
     ]])))
   ) tg
-
-
-  (* Marks.with_fresh_mark_on p (fun m ->
-    (* (Option.value ~default:(surrounding_tg @ [cVarDef !v]) alloc_instr *)
-    delete_alias (Option.unsome ~error:"expected alloc_instr with delete" alloc_instr);
-    if rename then
-      Variable_basic.rename ~into:!v.name [cMark m; cVarDef tmp_var];
-  );
-
-
-
-  Trace.tag_valid_by_composition ();
-  let (delete, rename, tmp_var) = if local_var = ""
-    then (true, true, fresh_var_name ())
-    else (delete, false, local_var)
-  in
-  let (var, _) = find_var var tg in
-  let (uninit_pre, uninit_post) = if delete then (true, true) else (uninit_pre, uninit_post) in
-  Marks.with_fresh_mark (fun mark_simpl -> Target.iter (fun p ->
-    let v = ref var in
-    Matrix_basic.local_name_tile
-      ~mark_dims:mark_simpl  ~mark_indices:mark_simpl
-      ~mark_alloc ~mark_load ~mark_unload
-      ~indices ~uninit_pre ~uninit_post ?alloc_instr ?elem_ty
-      ~ret_var:v ~local_var:tmp_var ?tile (target_of_path p);
-    simpl [cMark mark_simpl];
-  ) tg) *)

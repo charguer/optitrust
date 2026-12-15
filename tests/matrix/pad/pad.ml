@@ -13,5 +13,5 @@ let _ = Run.script_cpp (fun () ->
   !! Matrix.pad ~padded_dim:2 ~offset:4 [cFunDef "main3"; cVarDef "a"];
   !! Matrix.pad ~padded_dim:3 ~offset:16 [cFunDef "main3"; cVarDef "a"];
   !! Matrix.pad ~padded_dim:4 ~offset:32 [cFunDef "main3"; cVarDef "b"];
-  Trace.recompute_resources ();
+  Resources.ensure_computed ();
   )
