@@ -284,3 +284,29 @@ let%transfo stack_copy ~(var : string) ~(copy_var : string) ~(copy_dims : int) (
 let%transfo tile ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int)
     (tg : target) : unit =
   apply_at_target_paths_in_seq (tile_at ~block_size ?nb_blocks ~index_dim) tg
+
+
+
+(** [pad ~padded_dim ~offset tg]: expects the target to point to the variable initialization malloc, and [offset] is supposed to be positive.
+The dimensions are indexed from the left, and the index starts at one.
+e.g.
+a[MINDEX2(32, 32, i, j)]
+=====>
+[pad ~padded_dim:2 ~offset:32 [cVarDef "a"]]
+=====>
+a[MINDEX2(32, 32 + 32, i, j)]
+*)
+
+let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
+  Trace.justif_always_correct ();
+  Target.iter (fun p ->
+    let path_to_seq,_ = Internal.isolate_last_dir_in_seq p in
+    let tg_trm = Target.resolve_path p in
+    let error = "Matrix.pad: expected a target to a variable declaration." in
+    let (x, _typ_array, typ_alloc, dims, init) = trm_inv ~error Matrix_trm.let_alloc_inv tg_trm in
+    Trace.without_resource_computation_between_steps (fun _ -> Nobrace_transfo.remove_after (fun _ -> Matrix_basic.pad ~padded_dim ~offset ((target_of_path path_to_seq) @ [cOr
+    [[cVarDef x.name];
+     [cCellAccess ~base:[cVarId x] (); cCall ~regexp:true "MINDEX."];
+     [cDelete ~arg:[cVar x.name] ()]
+    ]])))
+  ) tg

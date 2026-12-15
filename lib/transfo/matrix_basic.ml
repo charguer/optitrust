@@ -1151,3 +1151,7 @@ let tile_at ?(nb_blocks : trm option) ~(block_size : trm) ~(index_dim : int)
     in
     let new_items = Mlist.merge (Mlist.push_back new_d lfront) lback in
     trm_seq ?result new_items
+
+(** [pad] adds an offset to the selected dimension for allocation and access of the array [var] *)
+let%transfo pad ~(padded_dim : int) ~(offset : int) (tg : target) : unit =
+  Target.apply_at_target_paths (Matrix_core.pad_aux ~padded_dim ~offset) tg
