@@ -314,10 +314,6 @@ let rec split_at n l =
       let left, right = split_at (n - 1) xs in
       x :: left, right
 
-(* let make_formula_group (index : var) (dim : trm) : formula =
-  let range = { index; start = trm_int 0; direction = DirUp; stop = dim; step = trm_step_one () } in
-  formula_group index range *)
-
 let inverse_ghost : trm option ref = ref None
 
 let ghost_nested_group_split i = toplevel_var (Printf.sprintf "nested%d_group_split" i)
@@ -346,7 +342,6 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
 
         let open Resource_formula in
         let inner_body = formula_repr (Matrix_trm.access (trm_var var) dims' (List.map trm_var (List.rev indices))) (trm_uninit_cell ~mem_typ:mem_typ_any ()) in
-        (* let inner_body = formula_uninit_cell (trm_address_of (trm_get_array_access (trm_var var) (mindex dims' (List.map trm_var (items_args @ group_args))))) in *)
 
         let items_body = List.fold_left2
           (fun formula var dim ->
@@ -377,12 +372,6 @@ let pad_aux ~(padded_dim: int) ~(offset: int) (t : trm) : trm =
 
         | _ -> trm_fail t "Matrix_core.pad_aux: expected a function call to MSIZE or MINDEX"
 
-(* formula_fun args (: (var * typ) list) body (: trm) *)
-(* { index; start = trm_int 0; direction = DirUp; stop = size; step = trm_step_one () } *)
-(* items := fun i1 i2 -> &a[MINDEX2(32, 32 + 1, i1, i2)] ~> UninitCell *)
-(* Resource_trm.ghost (ghost_call (ghost_nested_group_split padded_dim) ["start", trm_int 0; "stop", List.nth dims' (padded_dim - 1); "step", trm_step_one (); "split", modified_dim]) *)
-(* NOTE: these are the names used by convention in the optitrust header definition.
-   a simpler number-based convention could be used instead. *)
 let index_names = ["i"; "j"]
 let dimension_names = ["m"; "n"]
 let ghost_ro_matrix_focus ?typ ?matrix ?frac ?dims indices =
