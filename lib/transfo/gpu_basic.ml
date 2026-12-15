@@ -536,24 +536,28 @@ let smem_spec ?(alloc_mark="") ?(free_mark="") (chop_dims: int): (trm list * trm
         { index = idx; start = trm_int 0; direction = DirUp; stop = dim; step = trm_int 1 }
       in
       (* TOOD: should we use GpuThread ? then need to get ThreadsCtx from context. *)
-      let forward_fn = trm_fun ~contract:contract0 [] typ_auto (trm_for ~mode:(MagicThread false) ~contract:contract1 (mk_range idx1 dim1) (
-        trm_for ~mode:(MagicThread false) ~contract:contract2 (mk_range idx2 dim2) (
-          ghost (ghost_call (Matrix_core.ghost_nested_group_split 2) [
-            "dim1", dim3;
-            "start", start; "stop", stop; "step", step;
-            "split", split; "items", formula_fun [idx3; idx4] items
+      let forward_fn = trm_fun ~contract:contract0 [] typ_auto (trm_seq_nobrace_nomarks [
+        trm_for ~mode:(MagicThread false) ~contract:contract1 (mk_range idx1 dim1) (trm_seq_nobrace_nomarks [
+          trm_for ~mode:(MagicThread false) ~contract:contract2 (mk_range idx2 dim2) (trm_seq_nobrace_nomarks [
+              ghost (ghost_call (Matrix_core.ghost_nested_group_split 2) [
+              "dim1", dim3;
+              "start", start; "stop", stop; "step", step;
+              "split", split; "items", formula_fun [idx3; idx4] items
+            ])
           ])
-        )
-      )) in
-      let backward_fn = trm_fun ~contract:contract0_rev [] typ_auto (trm_for ~mode:(MagicThread false) ~contract:contract1_rev (mk_range idx1 dim1) (
-        trm_for ~mode:(MagicThread false) ~contract:contract2_rev (mk_range idx2 dim2) (
-          ghost (ghost_call (Matrix_core.ghost_nested_group_join 2) [
-            "dim1", dim3;
-            "start", start; "stop", stop; "step", step;
-            "split", split; "items", formula_fun [idx3; idx4] items
+        ])
+      ]) in
+      let backward_fn = trm_fun ~contract:contract0_rev [] typ_auto (trm_seq_nobrace_nomarks [
+        trm_for ~mode:(MagicThread false) ~contract:contract1_rev (mk_range idx1 dim1) (trm_seq_nobrace_nomarks [
+          trm_for ~mode:(MagicThread false) ~contract:contract2_rev (mk_range idx2 dim2) (trm_seq_nobrace_nomarks [
+            ghost (ghost_call (Matrix_core.ghost_nested_group_join 2) [
+              "dim1", dim3;
+              "start", start; "stop", stop; "step", step;
+              "split", split; "items", formula_fun [idx3; idx4] items
+            ])
           ])
-        )
-      )) in
+        ])
+      ]) in
       let ghost_with_reverse = trm_apps (trm_var var_with_reverse) [forward_fn; backward_fn] in
       ghost_begin ghost_pair_var { ghost_fn = ghost_with_reverse; ghost_args = []; ghost_bind = [ ] }
     );

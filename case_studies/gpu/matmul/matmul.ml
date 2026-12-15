@@ -8,7 +8,7 @@ let _ = Flags.disable_stringreprs := true
 let _ = Flags.save_ast_for_steps := Some Flags.Steps_effectful
 
 (* let _ = Flags.report_exectime := true *)
-let stage_ok = fun i -> true (* i = 12 *)
+let stage_ok = fun i -> true
 
 let bm = 32
 let bn  = 32
@@ -230,11 +230,5 @@ let _ = Run.script_cpp_stage stage_ok (fun () ->
   !! Instr.move ~dest:[tBefore; cCall "magic_barrier"] [cCall "kernel_teardown_begin"];
   !! Gpu.magic_barrier_to_teardown_sync [cCall "magic_barrier"];
 
-  !! Resources.ensure_computed ();
-  let fully_typed = Trace.ast () in
-  Flags.typechecking_mode := Flags.SemanticsPreserving;
-  !! Resources.delete_annots [cFunBody "mm"];
-  !! Loop.delete_all_void [cFunBody "mm"];
-  !! Trace.generate_cuda ~check_expected:true ();
-  !! Trace.set_ast fully_typed;
+  !! Gpu.generate_cuda ~check_expected:true ();
 )
