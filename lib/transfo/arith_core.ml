@@ -1098,7 +1098,8 @@ let expand_one (e : expr) : expr =
       | Expr_prod wes -> (* case: [(e1 + e2) * (e3 + e4) * (e5 + e6)] *)
         (* Expanding a product with negative exponents (division) over a sum
           can create non-exact divisions, violating the Expr_prod invariant. *)
-        if List.exists (fun (w, _) -> w < 0) wes then e
+        if (match typ with Typ_float _ -> false | _ -> true) && List.exists (fun (w, _) -> w < 0) wes
+        then e
         else
         let exprs_in_sum = List.fold_right (aux typ) wes [expr_one ?loc:e.expr_loc typ] in
         expr_sum_nonweighted ~typ exprs_in_sum
