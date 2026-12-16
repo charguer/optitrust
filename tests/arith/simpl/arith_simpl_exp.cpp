@@ -79,8 +79,8 @@ void test_int(int a, int b, int c, int d, int e) {
   z = a / b / a;
   t = 6 * a;
   t = 2 * a;
-  t = (a + (3 + 2) * a) / a * b;
-  t = a / (b * a * b * (1 / b));
+  t = 6 * a / a * b;
+  t = a / (b * b * a * (1 / b));
   t = exact_div(4 * a, 2);
   t = exact_div(a, (2 * 3));
   u = a * b + a * c;
@@ -90,10 +90,10 @@ void test_int(int a, int b, int c, int d, int e) {
   u = a * c + a * d + b * c + b * d;
   u = 5 * a * 2 * b + 5 * a * 3 * c + 5 * a * 4 * d;
   u = a + a * b + a * c;
-  v = a / b * c / (a * d * d / b * e);
+  v = a / b * c / (a * (d * d) / b * e);
   v = b * c;
   v = a / (b / c) * (b / c) + d * c / b * (b / c);
-  v = a * (b / c) * (d / (b * a * a / (c * e))) * (a / e);
+  v = a * (b / c) * (d / (b * (a * a) / (c * e))) * (a / e);
   v = a * d / (a / e) * (1 / e);
   v = a / (1 / e) * (1 / e) + b * (c / (b / e)) * (1 / e);
   w = a + a * 3 + f(b * f(c + c) / b);

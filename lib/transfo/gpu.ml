@@ -177,3 +177,20 @@ let%transfo convert_to_register_mem ~(chop_dims: int) (tg: target): unit =
             Gpu_basic.convert_memory (Gpu_basic.treg_mem_alias_spec alias) tg;
           ) !aliases;
   ))) tg
+
+let generate_cuda ?(check_expected:bool=false) () =
+  Resources.ensure_computed ();
+  let fully_typed = Trace.ast () in
+  Matrix.elim_mops ~simpl:(fun t -> t) [];
+  Flags.with_flag Flags.typechecking_mode Flags.SemanticsPreserving (fun () ->
+    Arith.(simpl_rec expand_rec) [];
+    Arith.(simpl_rec (compose [euclidian; compute])) [];
+    Arith.(simpl_rec gather_rec) [];
+    Arith.(simpl_rec compute) [];
+    Arith.(simpl2_rec sort) [];
+    Sequence.clear_ghost_sequences [];
+    Resources.delete_annots [cFunBody ""];
+    Loop.delete_all_void [];
+    Trace.generate_cuda ~check_expected:true ();
+    Trace.set_ast fully_typed
+  )

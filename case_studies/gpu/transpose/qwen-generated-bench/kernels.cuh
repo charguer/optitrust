@@ -47,33 +47,45 @@ __global__ void transposeNoBankConflicts(const float *idata, float *odata, int h
     }
 }
 
- __global__ void transposeOptiTrust (const float* d_a, float* d_b, int H, int W)  /*@*/{
-  const int __ctx_sz = MSIZE2(exact_div(H, 32), exact_div(W, 32)) * MSIZE2(16, 32);
-  const int __tid = blockIdx.x * MSIZE2(16, 32) + threadIdx.x;
+__global__ void transposeOptiTrust(float* d_b, const float* d_a, int H, int W) /*@*/ {
   SharedMemory smem;
-  float* const tile = (float*) smem.ptr(sizeof(float) * MSIZE2(32, 32));
-  const int __ctx_sz_0 = __ctx_sz / (exact_div(H, 32));
-  const int __by0 = __tid % __ctx_sz / __ctx_sz_0;
-  const int __ctx_sz_1 = __ctx_sz_0 / (exact_div(W, 32));
-  const int __bx1 = __tid % __ctx_sz_0 / __ctx_sz_1;
-  const int __ctx_sz_2 = __ctx_sz_1 / 16;
-  const int __y2 = __tid % __ctx_sz_1 / __ctx_sz_2;
-  const int __ctx_sz_3 = __ctx_sz_2 / 32;
-  const int __x3 = __tid % __ctx_sz_2 / __ctx_sz_3;
-  const int __ctx_sz_4 = __ctx_sz_1 / 16;
-  const int __x4 = __tid % __ctx_sz_1 / __ctx_sz_4;
-  const int __ctx_sz_5 = __ctx_sz_4 / 32;
-  const int __y5 = __tid % __ctx_sz_4 / __ctx_sz_5;
-   for (int j = 0; j < 2; j++) {
-    tile[MINDEX3(exact_div(H, 32) * (exact_div(W, 32)), 32, 32, 0, j * 16 + __y2, __x3)] = d_a[MINDEX2(H, W, __by0 * 32 + (
-      j * 16 + __y2), __bx1 * 32 + __x3)];
+  float* const tile = (float*)smem.ptr(sizeof(float) * MSIZE2(32, 32));
+  const int __by0 = (512 * blockIdx.x + threadIdx.x) / (16 * W);
+  const int __bx0 = blockIdx.x % (exact_div(W, 32));
+  const int __y1 = threadIdx.x / 32;
+  const int __x1 = threadIdx.x % 32;
+  const int __x2 = threadIdx.x / 32;
+  const int __y2 = threadIdx.x % 32;
+  for (int j = 0; j < 2; j++) {
+    tile[1024 * 0 + 512 * j + 32 * __y1 + __x1] =
+        d_a[32 * __by0 * W + 16 * j * W + __y1 * W + 32 * __bx0 + __x1];
   }
   __syncthreads();
-   for (int j = 0; j < 2; j++) {
-    d_b[MINDEX2(W, H, __bx1 * 32 + (j * 16 + __x4), __by0 * 32 + __y5)] = tile[MINDEX3(exact_div(H, 32) * (
-      exact_div(W, 32)), 32, 32, 0, __y5, j * 16 + __x4)];
+  for (int j = 0; j < 2; j++) {
+    d_b[32 * __bx0 * H + 16 * j * H + __x2 * H + 32 * __by0 + __y2] =
+        tile[1024 * 0 + 16 * j + 32 * __y2 + __x2];
   }
 }
+
+__global__ void transposeOptiTrustNoConflicts(float* d_b, const float* d_a, int H, int W) /*@*/ {
+  SharedMemory smem;
+  float* const tile = (float*)smem.ptr(sizeof(float) * MSIZE2(32, 33));
+  const int __by0 = (512 * blockIdx.x + threadIdx.x) / (16 * W);
+  const int __bx0 = blockIdx.x % (exact_div(W, 32));
+  const int __y1 = threadIdx.x / 32;
+  const int __x1 = threadIdx.x % 32;
+  const int __x2 = threadIdx.x / 32;
+  const int __y2 = threadIdx.x % 32;
+  for (int j = 0; j < 2; j++) {
+    tile[1056 * 0 + 528 * j + 33 * __y1 + __x1] =
+        d_a[32 * __by0 * W + 16 * j * W + __y1 * W + 32 * __bx0 + __x1];
+  }
+  __syncthreads();
+  for (int j = 0; j < 2; j++) {
+    d_b[32 * __bx0 * H + 16 * j * H + __x2 * H + 32 * __by0 + __y2] =
+        tile[1056 * 0 + 16 * j + 33 * __y2 + __x2];
+  }
+} /*@*/
 
  __global__ void transposeOptiTrustSimplified(const float* d_a, float* d_b, int H, int W)  /*@*/{
   // const int dH = H / 32;

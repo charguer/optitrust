@@ -200,11 +200,5 @@ let _ = Run.script_cpp_stage stage_ok (fun () ->
   !! Variable.inline [cVarDef ~regexp:true "N.+"];
 
   !! Instr.move ~dest:[tFirst; cMark "kernel_sequence"] [cCall "kernel_launch"];
-  !! Resources.ensure_computed ();
-  let fully_typed = Trace.ast () in
-  Flags.typechecking_mode := Flags.SemanticsPreserving;
-  !! Resources.delete_annots [cFunBody "reduce"];
-  !! Loop.delete_all_void [cFunBody "reduce"];
-  !! Trace.generate_cuda ~check_expected:true ();
-  !! Trace.set_ast fully_typed;
+  !! Gpu.generate_cuda ~check_expected:true ();
 )
